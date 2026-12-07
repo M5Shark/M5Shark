@@ -1,6 +1,6 @@
 ![M5SHARK R151](m5shark-r150-readme-banner.gif)
 
-# M5SHARK R151
+# M5SHARK R156
 
 [![Buy M5SHARK](https://img.shields.io/badge/Buy-M5SHARK-blue?style=for-the-badge&logo=shopify)](https://m5shark.com/products/m5shark-marauder-v8)
 
@@ -8,7 +8,7 @@
 
 A hand-held wireless security testing device built on the ESP32-C5, running the SHARK firmware with terminal UI, theme engine, 50+ tools, and full AI assistant control via MCP.
 
-![Version](https://img.shields.io/badge/version-R155-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![MCP](https://img.shields.io/badge/AI--Control-58%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
+![Version](https://img.shields.io/badge/version-R156-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![MCP](https://img.shields.io/badge/AI--Control-58%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
 
 > **Get the device:** [m5shark.com/products/m5shark-marauder-v8](https://m5shark.com/products/m5shark-marauder-v8)
 
@@ -70,6 +70,15 @@ Eight tools: SD payload picker (Ducky scripts), type text, self-test, Win recon,
 - **GPS Data** — fix pill (READY/NO FIX/NO ANT), SIGNALS + BEST dB live signal meter (GSV parsed), position panel, ANTENNA OPEN warning, animated SEARCHING counter
 - **GPX Tracker** — one track point per second while fix exists
 - **Wardrive integration** — coordinates auto-populate on lock
+
+### Shark Lab (R156, new)
+Main menu → **Shark Lab**. Every tool saves its results to SD under `/lab/`.
+- **Zigbee/Thread Sniff**: uses the C5's IEEE 802.15.4 radio. It hops channels 11-26 (tap to lock one) and lists each PAN with its type (Zigbee / Thread, with the Thread network name), frame count, device count and RSSI. It also shows per-channel activity and writes a Wireshark PCAP (`/lab/zb_N.pcap`, linktype 230). Wi-Fi pauses while it sniffs.
+- **LAN Discovery**: after Join WiFi, finds devices with mDNS (17 service types), SSDP/UPnP (reads each device description to get its name and model) and a NetBIOS name sweep of the /24. Each host is tagged as router, printer, Chromecast, AirPlay, HomeKit, camera, smart TV, NAS, Windows PC and so on. Results go to `/lab/lan_N.csv`.
+- **WiFi Audit**: grades every nearby network CRIT / HIGH / WARN / OK. It flags open networks, WEP, WPA1, TKIP, WPS enabled and WPA2-only, and notes WPA3 / transition / OWE. Results go to `/lab/audit_N.csv`.
+- **Rogue DHCP Check**: sends DHCPDISCOVER and counts the servers that answer. It alarms on more than one server or on a gateway mismatch, and the lease renews afterwards.
+- **ARP Guard**: learns the gateway MAC and DNS server, then alarms on a change, or when another IP shares the gateway MAC (ARP-spoof / MITM). The log goes to `/lab/arp_N.log`.
+- **BLE GATT Explorer**: scans, connects to a chosen device and lists its services and characteristics with their properties, reading values such as name, maker, model, firmware and battery. It is read-only and never writes to the target.
 
 ### Chameleon Ultra Remote
 

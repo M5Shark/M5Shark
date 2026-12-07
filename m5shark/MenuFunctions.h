@@ -415,6 +415,7 @@ class MenuFunctions
       Menu prankMenu;        // Prank section (added, does not alter existing menus)
       Menu wifiPrankMenu;    // WiFi pranks submenu
       Menu btPrankMenu;      // Bluetooth pranks submenu
+      Menu sharkLabMenu;     // Shark Lab (R156): Zigbee/Thread, LAN + BLE tools
     #endif
     Menu wifiScannerMenu;
     Menu wifiAttackMenu;

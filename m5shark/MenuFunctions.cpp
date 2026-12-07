@@ -9769,6 +9769,7 @@ void MenuFunctions::RunSetup()
     prankMenu.list = new LinkedList<MenuNode>();
     wifiPrankMenu.list = new LinkedList<MenuNode>();
     btPrankMenu.list = new LinkedList<MenuNode>();
+    sharkLabMenu.list = new LinkedList<MenuNode>();   // Shark Lab (R156)
   #endif
   wifiScannerMenu.list = new LinkedList<MenuNode>();
   wifiAttackMenu.list = new LinkedList<MenuNode>();

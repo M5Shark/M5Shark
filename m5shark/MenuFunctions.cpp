@@ -10,6 +10,7 @@
   #include "SharkIceNav.h"
   #include "SharkUI.h"
   #include "SharkPrank.h"
+  #include "SharkLab.h"
   #include "SharkProfile.h"
   #include "SharkProfileSprites.h"
   #include <Preferences.h>
@@ -9898,6 +9899,11 @@ void MenuFunctions::RunSetup()
   this->addNodes(&mainMenu, "Cyber Defense", TFTGREEN, SCANNERS, [this]() {
     this->changeMenu(&sharkDefenseMenu, true);
   });
+  #ifdef MARAUDER_V8
+    this->addNodes(&mainMenu, "Shark Lab", TFTMAGENTA, SCANNERS, [this]() {
+      this->changeMenu(&sharkLabMenu, true);
+    });
+  #endif
   this->addNodes(&mainMenu, text_table1[7], TFTGREEN, WIFI, [this]() {
     #ifdef MARAUDER_V8
       shark_radar_obj.playWifiIntro();
@@ -9966,6 +9972,34 @@ void MenuFunctions::RunSetup()
     #ifdef HAS_BT
       this->addNodes(&prankMenu, "Bluetooth Pranks", TFTCYAN, BLUETOOTH, [this]() {
         this->changeMenu(&btPrankMenu, true);
+      });
+    #endif
+
+    // Shark Lab (R156): each tool is a self-contained screen that releases
+    // its radio before returning here.
+    sharkLabMenu.name = "Shark Lab";
+    sharkLabMenu.parentMenu = &mainMenu;
+    this->addNodes(&sharkLabMenu, text09, TFTLIGHTGREY, 0, [this]() {
+      this->changeMenu(sharkLabMenu.parentMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "Zigbee/Thread Sniff", TFTORANGE, SCANNERS, [this]() {
+      shark_lab_obj.zigbeeSniffer(); this->changeMenu(&sharkLabMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "LAN Discovery", TFTCYAN, WIFI, [this]() {
+      shark_lab_obj.lanDiscovery(); this->changeMenu(&sharkLabMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "WiFi Audit", TFTGREEN, WIFI, [this]() {
+      shark_lab_obj.wifiAudit(); this->changeMenu(&sharkLabMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "Rogue DHCP Check", TFTYELLOW, WIFI, [this]() {
+      shark_lab_obj.rogueDhcp(); this->changeMenu(&sharkLabMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "ARP Guard", TFTRED, WIFI, [this]() {
+      shark_lab_obj.arpGuard(); this->changeMenu(&sharkLabMenu, true);
+    });
+    #ifdef HAS_BT
+      this->addNodes(&sharkLabMenu, "BLE GATT Explorer", TFTCYAN, BLUETOOTH, [this]() {
+        shark_lab_obj.gattExplorer(); this->changeMenu(&sharkLabMenu, true);
       });
     #endif
 

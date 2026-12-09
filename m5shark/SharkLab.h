@@ -17,6 +17,17 @@
 //   arpGuard()       watches gateway MAC + DNS for ARP-spoof / MITM changes
 //   gattExplorer()   BLE GATT browser: services, characteristics, read values
 //                    (read-only: never writes to the target)
+//
+// R157:
+//   evilTwin()       same SSID from APs with different security / vendor
+//   trackerWatch()   AirTag / SmartTag / Tile / Chipolo / Google trackers that
+//                    stay near you for 10+ min, with a hot/cold finder
+//   bleSpamDetect()  BLE popup-spam flood alarm (Apple/Samsung/Google/Windows)
+//   camFinder()      camera hotspots + stations streaming uploads, with tracking
+//   dnsCheck()       DNS forgery, NXDOMAIN redirect, port-53 intercept, portal
+//   newDeviceAlert() ARP-sweeps the /24 and alarms when a new MAC joins
+//   sharkGuard()     all detectors at once (deauth, beacon spam, evil twin,
+//                    pwnagotchi, BLE spam, trackers) in one threat feed
 
 class SharkLab {
   public:
@@ -25,8 +36,15 @@ class SharkLab {
     void wifiAudit();
     void rogueDhcp();
     void arpGuard();
+    void evilTwin();
+    void camFinder();
+    void dnsCheck();
+    void newDeviceAlert();
+    void sharkGuard();
     #if defined(HAS_BT)
       void gattExplorer();
+      void trackerWatch();
+      void bleSpamDetect();
     #endif
 };
 

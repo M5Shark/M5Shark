@@ -9983,6 +9983,9 @@ void MenuFunctions::RunSetup()
     this->addNodes(&sharkLabMenu, text09, TFTLIGHTGREY, 0, [this]() {
       this->changeMenu(sharkLabMenu.parentMenu, true);
     });
+    this->addNodes(&sharkLabMenu, "SHARK GUARD (all-in-1)", TFTRED, SCANNERS, [this]() {
+      shark_lab_obj.sharkGuard(); this->changeMenu(&sharkLabMenu, true);
+    });
     this->addNodes(&sharkLabMenu, "Zigbee/Thread Sniff", TFTORANGE, SCANNERS, [this]() {
       shark_lab_obj.zigbeeSniffer(); this->changeMenu(&sharkLabMenu, true);
     });
@@ -10001,6 +10004,26 @@ void MenuFunctions::RunSetup()
     #ifdef HAS_BT
       this->addNodes(&sharkLabMenu, "BLE GATT Explorer", TFTCYAN, BLUETOOTH, [this]() {
         shark_lab_obj.gattExplorer(); this->changeMenu(&sharkLabMenu, true);
+      });
+    #endif
+    this->addNodes(&sharkLabMenu, "Evil Twin Watch", TFTRED, WIFI, [this]() {
+      shark_lab_obj.evilTwin(); this->changeMenu(&sharkLabMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "Hidden Cam Finder", TFTORANGE, WIFI, [this]() {
+      shark_lab_obj.camFinder(); this->changeMenu(&sharkLabMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "DNS/MITM Check", TFTYELLOW, WIFI, [this]() {
+      shark_lab_obj.dnsCheck(); this->changeMenu(&sharkLabMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "New Device Alert", TFTGREEN, WIFI, [this]() {
+      shark_lab_obj.newDeviceAlert(); this->changeMenu(&sharkLabMenu, true);
+    });
+    #ifdef HAS_BT
+      this->addNodes(&sharkLabMenu, "Tracker Watch", TFTMAGENTA, BLUETOOTH, [this]() {
+        shark_lab_obj.trackerWatch(); this->changeMenu(&sharkLabMenu, true);
+      });
+      this->addNodes(&sharkLabMenu, "BLE Spam Detect", TFTRED, BLUETOOTH, [this]() {
+        shark_lab_obj.bleSpamDetect(); this->changeMenu(&sharkLabMenu, true);
       });
     #endif
 

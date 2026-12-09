@@ -1,6 +1,6 @@
 ![M5SHARK R151](m5shark-r150-readme-banner.gif)
 
-# M5SHARK R156
+# M5SHARK R157
 
 [![Buy M5SHARK](https://img.shields.io/badge/Buy-M5SHARK-blue?style=for-the-badge&logo=shopify)](https://m5shark.com/products/m5shark-marauder-v8)
 
@@ -8,7 +8,7 @@
 
 A hand-held wireless security testing device built on the ESP32-C5, running the SHARK firmware with terminal UI, theme engine, 50+ tools, and full AI assistant control via MCP.
 
-![Version](https://img.shields.io/badge/version-R156-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![MCP](https://img.shields.io/badge/AI--Control-58%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
+![Version](https://img.shields.io/badge/version-R157-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![MCP](https://img.shields.io/badge/AI--Control-58%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
 
 > **Get the device:** [m5shark.com/products/m5shark-marauder-v8](https://m5shark.com/products/m5shark-marauder-v8)
 
@@ -71,14 +71,21 @@ Eight tools: SD payload picker (Ducky scripts), type text, self-test, Win recon,
 - **GPX Tracker** — one track point per second while fix exists
 - **Wardrive integration** — coordinates auto-populate on lock
 
-### Shark Lab (R156, new)
+### Shark Lab (R156-R157, new)
 Main menu → **Shark Lab**. Every tool saves its results to SD under `/lab/`.
+- **SHARK GUARD (all-in-1)** (R157): runs every detector at the same time, which Marauder can't do. It watches WiFi (deauth attacks, beacon spam, evil twins, Pwnagotchi) and BLE (popup spam, trackers following you) together and shows one threat banner (ALL CLEAR / SUSPICIOUS / THREAT DETECTED) with a live event feed. It hops 2.4 + 5 GHz, or stays on your channel when WiFi is joined. Tap to acknowledge. The log goes to `/lab/guard_N.log`.
 - **Zigbee/Thread Sniff**: uses the C5's IEEE 802.15.4 radio. It hops channels 11-26 (tap to lock one) and lists each PAN with its type (Zigbee / Thread, with the Thread network name), frame count, device count and RSSI. It also shows per-channel activity and writes a Wireshark PCAP (`/lab/zb_N.pcap`, linktype 230). Wi-Fi pauses while it sniffs.
 - **LAN Discovery**: after Join WiFi, finds devices with mDNS (17 service types), SSDP/UPnP (reads each device description to get its name and model) and a NetBIOS name sweep of the /24. Each host is tagged as router, printer, Chromecast, AirPlay, HomeKit, camera, smart TV, NAS, Windows PC and so on. Results go to `/lab/lan_N.csv`.
 - **WiFi Audit**: grades every nearby network CRIT / HIGH / WARN / OK. It flags open networks, WEP, WPA1, TKIP, WPS enabled and WPA2-only, and notes WPA3 / transition / OWE. Results go to `/lab/audit_N.csv`.
 - **Rogue DHCP Check**: sends DHCPDISCOVER and counts the servers that answer. It alarms on more than one server or on a gateway mismatch, and the lease renews afterwards.
 - **ARP Guard**: learns the gateway MAC and DNS server, then alarms on a change, or when another IP shares the gateway MAC (ARP-spoof / MITM). The log goes to `/lab/arp_N.log`.
 - **BLE GATT Explorer**: scans, connects to a chosen device and lists its services and characteristics with their properties, reading values such as name, maker, model, firmware and battery. It is read-only and never writes to the target.
+- **Evil Twin Watch** (R157): rescans every few seconds and groups networks by name. It flags an open clone of a secured network (CRIT), copies that use different security (HIGH) or a different router maker (WARN), and passes real mesh systems. Alerts go to `/lab/twin_N.log`.
+- **Hidden Cam Finder** (R157): looks for camera hotspots (camera-maker MACs and names like HDWiFiCam, V380, IPC), then sniffs data frames to find devices that keep uploading, as a streaming camera does. On a joined WiFi it watches that channel; otherwise it hops 2.4 and 5 GHz. Tap a suspect for a live signal meter that gets stronger as you get closer. Results go to `/lab/cams_N.csv`.
+- **DNS/MITM Check** (R157): after Join WiFi, runs five tests: forged DNS answers for known names, fake-domain redirects, DNS interception (a dead IP that answers), public DNS blocked or forged, and captive portal or HTTP rewriting. Results go to `/lab/dnscheck_N.txt`.
+- **New Device Alert** (R157): ARP-sweeps the /24 to learn who is on the network, then rechecks every 30 s and alarms when a new MAC joins. It also marks devices that left and phones using a private MAC. The log goes to `/lab/newdev_N.log`.
+- **Tracker Watch** (R157): listens for AirTag (lost mode), Find My accessories, Samsung SmartTag, Tile, Chipolo and Google Find Hub tags. It warns when one has stayed near you for 10+ minutes. Tap a tracker for a hot/cold signal finder.
+- **BLE Spam Detect** (R157): counts distinct senders of Apple, Samsung, Google Fast Pair and Windows Swift Pair popups. More than 8 new addresses of one kind in 5 s raises a flood alarm showing the loudest sender. The log goes to `/lab/blespam_N.log`.
 
 ### Chameleon Ultra Remote
 

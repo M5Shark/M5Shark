@@ -1266,4 +1266,1333 @@ void SharkLab::gattExplorer() {
 }
 #endif
 
+// ============================================================================
+// R157 additions
+// ============================================================================
+
+// ============================================================================
+// 7) Evil Twin Watch: same SSID served by APs that disagree
+// ============================================================================
+namespace {
+  struct TwinAp { char ssid[33]; uint8_t bssid[6]; uint8_t auth, ch; int8_t rssi; };
+  struct TwinRow { char ssid[33]; uint8_t sev, naps; char why[36]; };
+
+  bool sameVendor(const uint8_t* a, const uint8_t* b) {
+    // ignore the locally-administered bit: mesh/guest SSIDs often set it
+    return (a[0] & 0xFD) == (b[0] & 0xFD) && a[1] == b[1] && a[2] == b[2];
+  }
+  const char* authName(uint8_t a) {
+    switch (a) {
+      case WIFI_AUTH_OPEN: return "OPEN";       case WIFI_AUTH_WEP: return "WEP";
+      case WIFI_AUTH_WPA_PSK: return "WPA";     case WIFI_AUTH_WPA2_PSK: return "WPA2";
+      case WIFI_AUTH_WPA_WPA2_PSK: return "WPA/2";
+      case WIFI_AUTH_WPA3_PSK: return "WPA3";   case WIFI_AUTH_WPA2_WPA3_PSK: return "WPA2/3";
+      case WIFI_AUTH_OWE: return "OWE";
+      default: return "ENT";
+    }
+  }
+}
+
+void SharkLab::evilTwin() {
+  const char* SEV[4] = {"OK", "WARN", "HIGH", "CRIT"};
+  TwinRow rows[24];
+  int nrows = 0, page = 0;
+  uint32_t scans = 0, last = 0, alerts = 0;
+  bool running = false;
+  String logp;
+  frame("EVIL TWIN WATCH", false);
+  msg("READY", "finds cloned networks:", "same name, other security/vendor", WD_DIM);
+
+  auto draw = [&]() {
+    TFT_eSPI& tft = T();
+    clearBody();
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    tft.drawString(String("scans ") + scans + "   multi-AP names " + nrows + (running ? "   live" : ""), 6, 50, 1);
+    const int per = 8, pages = nrows ? (nrows + per - 1) / per : 1;
+    rightText(String(page + 1) + "/" + pages, 50, 1);
+    if (!nrows) {
+      tft.setTextColor(WD_CYAN, TFT_BLACK);
+      tft.drawString("no shared names - no twins", 6, 100, 2);
+      return;
+    }
+    for (int r = 0; r < per; r++) {
+      const int i = page * per + r;
+      if (i >= nrows) break;
+      const TwinRow& a = rows[i];
+      const int16_t y = 64 + r * 26;
+      const uint16_t col = a.sev == 3 ? WD_RED : a.sev == 2 ? WD_AMBER : a.sev == 1 ? TFT_YELLOW : WD_CYAN;
+      tft.fillRect(6, y + 2, 34, 12, col);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextColor(TFT_BLACK, col);
+      tft.drawString(SEV[a.sev], 23, y + 8, 1);
+      tft.setTextDatum(TL_DATUM);
+      tft.setTextColor(WD_BONE, TFT_BLACK);
+      clip(String(a.ssid), 46, y, 150, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      rightText(String(a.naps) + " APs", y + 4, 1);
+      tft.drawString(a.why, 46, y + 16, 1);
+    }
+  };
+
+  auto scanOnce = [&]() {
+    if (!onLan()) { esp_wifi_set_promiscuous(false); WiFi.mode(WIFI_STA); }
+    int n = WiFi.scanNetworks(false, false);
+    scans++;
+    TwinAp* aps = n > 0 ? (TwinAp*)calloc(n, sizeof(TwinAp)) : nullptr;
+    int na = 0;
+    for (int i = 0; aps && i < n; i++) {
+      const wifi_ap_record_t* r = (const wifi_ap_record_t*)WiFi.getScanInfoByIndex(i);
+      if (!r || !r->ssid[0]) continue;
+      TwinAp& a = aps[na++];
+      strlcpy(a.ssid, (const char*)r->ssid, sizeof(a.ssid));
+      memcpy(a.bssid, r->bssid, 6);
+      a.auth = r->authmode; a.ch = r->primary; a.rssi = r->rssi;
+    }
+    WiFi.scanDelete();
+    nrows = 0;
+    for (int i = 0; i < na && nrows < 24; i++) {
+      bool first = true;
+      for (int k = 0; k < i; k++) if (!strcmp(aps[k].ssid, aps[i].ssid)) { first = false; break; }
+      if (!first) continue;
+      int cnt = 0; bool open = false, closed = false, authDiff = false, vendDiff = false;
+      uint8_t oc = 0;
+      for (int k = i; k < na; k++) {
+        if (strcmp(aps[k].ssid, aps[i].ssid)) continue;
+        cnt++;
+        if (aps[k].auth == WIFI_AUTH_OPEN) { open = true; oc = aps[k].ch; } else closed = true;
+        if (aps[k].auth != aps[i].auth) authDiff = true;
+        if (!sameVendor(aps[k].bssid, aps[i].bssid)) vendDiff = true;
+      }
+      if (cnt < 2) continue;
+      TwinRow& t = rows[nrows++];
+      strlcpy(t.ssid, aps[i].ssid, sizeof(t.ssid));
+      t.naps = cnt;
+      if (open && closed)  { t.sev = 3; snprintf(t.why, sizeof(t.why), "OPEN clone of secured net ch%u", oc); }
+      else if (authDiff)   { t.sev = 2; strlcpy(t.why, "APs use different security", sizeof(t.why)); }
+      else if (vendDiff)   { t.sev = 1; snprintf(t.why, sizeof(t.why), "different vendors, both %s", authName(aps[i].auth)); }
+      else                 { t.sev = 0; strlcpy(t.why, "same vendor + security (mesh)", sizeof(t.why)); }
+    }
+    for (int x = 0; x < nrows; x++)
+      for (int y = x + 1; y < nrows; y++)
+        if (rows[y].sev > rows[x].sev) { TwinRow tmp = rows[x]; rows[x] = rows[y]; rows[y] = tmp; }
+    #ifdef HAS_SD
+      for (int i = 0; i < nrows && logp.length(); i++) {
+        if (rows[i].sev < 2) continue;
+        alerts++;
+        File f = SD.open(logp, FILE_APPEND);
+        if (!f) break;
+        f.printf("%lu,%s,\"%s\",%s\n", (unsigned long)(millis() / 1000), SEV[rows[i].sev], rows[i].ssid, rows[i].why);
+        for (int k = 0; k < na; k++)
+          if (!strcmp(aps[k].ssid, rows[i].ssid))
+            f.printf("  %s ch%u %ddBm %s\n", macStr(aps[k].bssid).c_str(), aps[k].ch, aps[k].rssi, authName(aps[k].auth));
+        f.close();
+      }
+    #endif
+    if (aps) free(aps);
+  };
+
+  while (true) {
+    int c = control();
+    if (c == 0) { WiFi.scanDelete(); return; }
+    if (c == 1 && !running) {
+      running = true; scans = 0; alerts = 0; page = 0; last = 0;
+      logp = sdName("twin", "log");
+      frame("EVIL TWIN WATCH", true);
+      msg("SCANNING", "rescans every few seconds", "", WD_CYAN);
+    }
+    if (c == 2 && running) { running = false; frame("EVIL TWIN WATCH", false); draw(); }
+    if (c == 3 && nrows) { pageTap(page, (nrows + 7) / 8); draw(); }
+    if (running && millis() - last > 4000) {
+      scanOnce();
+      last = millis();
+      draw();
+    }
+    delay(20);
+  }
+}
+
+// ============================================================================
+// Shared BLE advert ring (Tracker Watch + BLE Spam Detector)
+// ============================================================================
+#if defined(HAS_BT)
+namespace {
+  struct AdvRec { uint8_t addr[6]; int8_t rssi; uint8_t len; uint8_t d[31]; };
+  const uint8_t ADV_RING = 48;
+  AdvRec adv_ring[ADV_RING];
+  volatile uint8_t adv_head = 0, adv_tail = 0;
+  volatile uint32_t adv_drop = 0;
+  portMUX_TYPE adv_mux = portMUX_INITIALIZER_UNLOCKED;
+
+  class LabScanCb : public NimBLEScanCallbacks {
+    void onResult(const NimBLEAdvertisedDevice* d) override {
+      const std::vector<uint8_t>& p = d->getPayload();
+      portENTER_CRITICAL(&adv_mux);
+      const uint8_t next = (adv_head + 1) % ADV_RING;
+      if (next != adv_tail) {
+        AdvRec& r = adv_ring[adv_head];
+        memcpy(r.addr, d->getAddress().getVal(), 6);
+        r.rssi = d->getRSSI();
+        r.len = p.size() > 31 ? 31 : p.size();
+        memcpy(r.d, p.data(), r.len);
+        adv_head = next;
+      } else adv_drop++;
+      portEXIT_CRITICAL(&adv_mux);
+    }
+  };
+  LabScanCb lab_scan_cb;
+
+  bool advPop(AdvRec& out) {
+    bool ok = false;
+    portENTER_CRITICAL(&adv_mux);
+    if (adv_tail != adv_head) { out = adv_ring[adv_tail]; adv_tail = (adv_tail + 1) % ADV_RING; ok = true; }
+    portEXIT_CRITICAL(&adv_mux);
+    return ok;
+  }
+
+  bool bleListenStart() {
+    if (!wifi_scan_obj.ensureBLE("")) return false;
+    NimBLEScan* s = NimBLEDevice::getScan();
+    s->stop();
+    s->clearResults();
+    adv_head = adv_tail = 0; adv_drop = 0;
+    s->setScanCallbacks(&lab_scan_cb, true);   // every advert, duplicates too
+    s->setMaxResults(0);                       // don't keep a result list
+    s->setActiveScan(false);
+    s->setInterval(60);
+    s->setWindow(60);
+    return s->start(0, false, true);
+  }
+
+  void bleListenStop() {
+    NimBLEScan* s = NimBLEDevice::getScan();
+    s->stop();
+    s->setScanCallbacks(nullptr, false);
+    s->setMaxResults(0xFF);
+    s->clearResults();
+    wifi_scan_obj.bleSoftStop();
+  }
+
+  // Walks the AD structures of an advert. Returns a pointer to the first
+  // structure of `type`, with its data length in `n`.
+  const uint8_t* adFind(const AdvRec& r, uint8_t type, uint8_t& n, uint8_t skip = 0) {
+    for (int i = 0; i + 1 < r.len; ) {
+      const uint8_t l = r.d[i];
+      if (!l || i + 1 + l > r.len) break;
+      if (r.d[i + 1] == type) { if (!skip) { n = l - 1; return r.d + i + 2; } skip--; }
+      i += 1 + l;
+    }
+    return nullptr;
+  }
+
+  bool adHas16(const AdvRec& r, uint16_t uuid) {
+    uint8_t n;
+    for (uint8_t t : {(uint8_t)0x02, (uint8_t)0x03}) {
+      const uint8_t* p = adFind(r, t, n);
+      for (int i = 0; p && i + 1 < n; i += 2) if ((p[i] | (p[i + 1] << 8)) == uuid) return true;
+    }
+    for (uint8_t k = 0; k < 4; k++) {          // service data
+      const uint8_t* p = adFind(r, 0x16, n, k);
+      if (!p) break;
+      if (n >= 2 && (p[0] | (p[1] << 8)) == uuid) return true;
+    }
+    return false;
+  }
+
+  const uint8_t* adSvcData(const AdvRec& r, uint16_t uuid, uint8_t& n) {
+    for (uint8_t k = 0; k < 4; k++) {
+      const uint8_t* p = adFind(r, 0x16, n, k);
+      if (!p) break;
+      if (n >= 2 && (p[0] | (p[1] << 8)) == uuid) { n -= 2; return p + 2; }
+    }
+    return nullptr;
+  }
+
+  // Manufacturer data: returns company id (or 0xFFFF) and payload after it.
+  uint16_t adMfg(const AdvRec& r, const uint8_t*& p, uint8_t& n) {
+    const uint8_t* m = adFind(r, 0xFF, n);
+    if (!m || n < 2) return 0xFFFF;
+    p = m + 2; n -= 2;
+    return m[0] | (m[1] << 8);
+  }
+
+  String addrStr(const uint8_t* a) {        // NimBLE stores the address LSB first
+    char b[18];
+    snprintf(b, sizeof(b), "%02X:%02X:%02X:%02X:%02X:%02X", a[5], a[4], a[3], a[2], a[1], a[0]);
+    return String(b);
+  }
+
+  void rssiBar(int16_t x, int16_t y, int16_t w, int16_t h, int rssi) {
+    int v = rssi + 100; if (v < 0) v = 0; if (v > 70) v = 70;
+    const int16_t fw = (int32_t)w * v / 70;
+    const uint16_t col = rssi > -50 ? WD_RED : rssi > -65 ? WD_AMBER : rssi > -80 ? TFT_YELLOW : WD_CYAN;
+    T().fillRect(x, y, fw, h, col);
+    T().fillRect(x + fw, y, w - fw, h, WD_SURFACE);
+  }
+}
+
+// ============================================================================
+// 8) Tracker Watch: AirTag / SmartTag / Tile / Chipolo / Google FMDN that
+//    keep showing up near you over time (anti-stalking)
+// ============================================================================
+namespace {
+  enum { TK_AIRTAG = 0, TK_FINDMY, TK_SMARTTAG, TK_TILE, TK_CHIPOLO, TK_GOOGLE, TK_N };
+  const char* TK_NAME[TK_N] = {"AirTag (lost mode)", "Apple Find My", "Samsung SmartTag", "Tile", "Chipolo", "Google Find Hub"};
+  struct Tracker { uint8_t addr[6]; uint8_t kind; int8_t rssi, best; uint32_t first, last, hits; };
+  const uint8_t TK_MAX = 32;
+
+  int trackerKind(const AdvRec& r) {
+    const uint8_t* p; uint8_t n;
+    const uint16_t co = adMfg(r, p, n);
+    if (co == 0x004C && n >= 2 && p[0] == 0x12) return p[1] == 0x19 ? TK_AIRTAG : TK_FINDMY;
+    if (adHas16(r, 0xFD5A) || adHas16(r, 0xFD59)) return TK_SMARTTAG;
+    if (adHas16(r, 0xFEED) || adHas16(r, 0xFEEC)) return TK_TILE;
+    if (adHas16(r, 0xFE33) || adHas16(r, 0xFE65)) return TK_CHIPOLO;
+    const uint8_t* e = adSvcData(r, 0xFEAA, n);
+    if (e && n >= 1 && (e[0] == 0x40 || e[0] == 0x41)) return TK_GOOGLE;
+    return -1;
+  }
+}
+
+void SharkLab::trackerWatch() {
+  TFT_eSPI& tft = T();
+  Tracker* tk = (Tracker*)calloc(TK_MAX, sizeof(Tracker));
+  if (!tk) return;
+  int ntk = 0, page = 0, focus = -1;
+  bool running = false;
+  uint32_t t0 = 0, lastDraw = 0;
+  const uint32_t FOLLOW_MS = 10UL * 60UL * 1000UL;   // seen across 10+ minutes
+
+  auto mins = [](uint32_t ms) { return String(ms / 60000) + "m" + String((ms / 1000) % 60) + "s"; };
+  auto order = [&](uint8_t* o) {
+    for (int i = 0; i < ntk; i++) o[i] = i;
+    for (int a = 0; a < ntk; a++)
+      for (int b = a + 1; b < ntk; b++) {
+        const uint32_t sa = tk[o[a]].last - tk[o[a]].first, sb = tk[o[b]].last - tk[o[b]].first;
+        if (sb > sa) { uint8_t t = o[a]; o[a] = o[b]; o[b] = t; }
+      }
+  };
+  auto drawList = [&]() {
+    clearBody();
+    const uint32_t now = millis();
+    int follow = 0;
+    for (int i = 0; i < ntk; i++) if (tk[i].last - tk[i].first >= FOLLOW_MS && now - tk[i].last < 120000) follow++;
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    tft.drawString(String("watching ") + mins(running ? now - t0 : 0) + "   trackers " + ntk, 6, 50, 1);
+    const int per = 6, pages = ntk ? (ntk + per - 1) / per : 1;
+    rightText(String(page + 1) + "/" + pages, 50, 1);
+    if (follow) {
+      tft.fillRect(0, 60, tft.width(), 18, WD_RED);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextColor(TFT_BLACK, WD_RED);
+      tft.drawString(String(follow) + " TRACKER" + (follow > 1 ? "S" : "") + " FOLLOWING YOU?", tft.width() / 2, 69, 2);
+      tft.setTextDatum(TL_DATUM);
+    }
+    if (!ntk) {
+      tft.setTextColor(WD_DIM, TFT_BLACK);
+      tft.drawString(running ? "listening... no trackers yet" : "press START and carry the device", 6, 100, 2);
+      return;
+    }
+    uint8_t o[TK_MAX]; order(o);
+    for (int r = 0; r < per; r++) {
+      const int i = page * per + r;
+      if (i >= ntk) break;
+      const Tracker& t = tk[o[i]];
+      const int16_t y = 82 + r * 32;
+      const uint32_t span = t.last - t.first;
+      const bool fol = span >= FOLLOW_MS && now - t.last < 120000;
+      tft.setTextColor(fol ? WD_RED : (now - t.last < 30000 ? WD_BONE : WD_DIM), TFT_BLACK);
+      clip(TK_NAME[t.kind], 6, y, 150, 2);
+      rssiBar(170, y + 4, 64, 8, t.rssi);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      tft.drawString(addrStr(t.addr) + "  near " + mins(span) + "  " + t.rssi + "dBm", 6, y + 17, 1);
+    }
+  };
+  auto drawFocus = [&]() {
+    const Tracker& t = tk[focus];
+    clearBody();
+    tft.setTextColor(WD_CYAN, TFT_BLACK);
+    tft.drawString(TK_NAME[t.kind], 6, 52, 2);
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    tft.drawString(addrStr(t.addr) + "   STOP = list", 6, 72, 1);
+    const bool fresh = millis() - t.last < 4000;
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(fresh ? WD_BONE : WD_DIM, TFT_BLACK);
+    tft.drawString(fresh ? String(t.rssi) + " dBm" : String("lost signal"), tft.width() / 2, 130, 4);
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    tft.drawString(t.rssi > -50 ? "VERY CLOSE - check bag / car" : t.rssi > -65 ? "close - warmer" : "far - walk around", tft.width() / 2, 160, 2);
+    tft.setTextDatum(TL_DATUM);
+    rssiBar(10, 190, 220, 26, t.rssi);
+    tft.drawString(String("best ") + t.best + "dBm   seen " + t.hits + "x", 6, 228, 2);
+  };
+
+  frame("TRACKER WATCH", false);
+  msg("READY", "finds AirTag / SmartTag / Tile", "that keep following you", WD_DIM);
+  while (true) {
+    int c = control();
+    if (c == 0) { if (running) bleListenStop(); free(tk); return; }
+    if (c == 1 && !running) {
+      if (!bleListenStart()) { msg("BT LOCKED", "crash guard active", "", WD_AMBER); continue; }
+      running = true; t0 = millis(); ntk = 0; page = 0; focus = -1;
+      frame("TRACKER WATCH", true);
+      drawList();
+    }
+    if (c == 2) {
+      if (focus >= 0) { focus = -1; drawList(); }
+      else if (running) { bleListenStop(); running = false; frame("TRACKER WATCH", false); drawList(); }
+    }
+    if (c == 3 && focus < 0 && ntk) {
+      if (g_ty >= 82) {
+        const int r = (g_ty - 82) / 32, i = page * 6 + r;
+        if (r < 6 && i < ntk) { uint8_t o[TK_MAX]; order(o); focus = o[i]; drawFocus(); }
+      } else { pageTap(page, (ntk + 5) / 6); drawList(); }
+    }
+    AdvRec r;
+    while (running && advPop(r)) {
+      const int k = trackerKind(r);
+      if (k < 0) continue;
+      int i = 0;
+      for (; i < ntk; i++) if (!memcmp(tk[i].addr, r.addr, 6)) break;
+      if (i == ntk) {
+        if (ntk < TK_MAX) ntk++;
+        else { i = 0; for (int j = 1; j < TK_MAX; j++) if (tk[j].last < tk[i].last) i = j; }
+        memcpy(tk[i].addr, r.addr, 6);
+        tk[i].kind = k; tk[i].first = millis(); tk[i].hits = 0; tk[i].best = -127;
+      }
+      tk[i].last = millis(); tk[i].rssi = r.rssi; tk[i].hits++;
+      if (r.rssi > tk[i].best) tk[i].best = r.rssi;
+    }
+    if (running && millis() - lastDraw > (focus >= 0 ? 400u : 1500u)) {
+      lastDraw = millis();
+      if (focus >= 0) drawFocus(); else drawList();
+    }
+    delay(15);
+  }
+}
+
+// ============================================================================
+// 9) BLE Spam Detector: popup floods (Apple / Samsung / Google / Windows)
+// ============================================================================
+namespace {
+  enum { SP_APPLE = 0, SP_SAMSUNG, SP_GOOGLE, SP_WINDOWS, SP_N };
+  const char* SP_NAME[SP_N] = {"Apple popups", "Samsung Easy Setup", "Google Fast Pair", "Windows Swift Pair"};
+
+  int spamKind(const AdvRec& r) {
+    const uint8_t* p; uint8_t n;
+    const uint16_t co = adMfg(r, p, n);
+    if (co == 0x004C && n >= 1 && (p[0] == 0x07 || p[0] == 0x0F)) return SP_APPLE;
+    if (co == 0x0075 && n >= 2 && p[0] == 0x42) return SP_SAMSUNG;
+    if (co == 0x0006 && n >= 2 && p[0] == 0x03 && p[1] == 0x00) return SP_WINDOWS;
+    if (adSvcData(r, 0xFE2C, n)) return SP_GOOGLE;
+    return -1;
+  }
+}
+
+void SharkLab::bleSpamDetect() {
+  TFT_eSPI& tft = T();
+  // Distinct-address sets per 5 s window, per kind (hash of the address).
+  const uint8_t HN = 64;
+  uint32_t* seen = (uint32_t*)calloc(SP_N * HN, sizeof(uint32_t));
+  if (!seen) return;
+  uint8_t nseen[SP_N] = {0};
+  uint16_t rate[SP_N] = {0}, peak[SP_N] = {0};
+  uint32_t pkts[SP_N] = {0}, attacks = 0, win = 0, lastDraw = 0, alarmUntil = 0;
+  int8_t loud[SP_N]; uint8_t loudAddr[SP_N][6];
+  for (int k = 0; k < SP_N; k++) loud[k] = -127;
+  bool running = false;
+  String logp;
+  const uint8_t SPAM_ADDRS = 8;      // >8 new addresses of one kind in 5 s = flood
+
+  auto draw = [&]() {
+    clearBody();
+    const bool alarm = millis() < alarmUntil;
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(alarm ? WD_RED : WD_CYAN, TFT_BLACK);
+    tft.drawString(alarm ? "SPAM ATTACK!" : running ? "QUIET" : "STOPPED", tft.width() / 2, 70, 4);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    tft.drawString(String("floods seen ") + attacks + "   addrs per 5 s", 6, 92, 1);
+    for (int k = 0; k < SP_N; k++) {
+      const int16_t y = 108 + k * 40;
+      const bool hot = rate[k] > SPAM_ADDRS;
+      tft.setTextColor(hot ? WD_RED : WD_BONE, TFT_BLACK);
+      tft.drawString(SP_NAME[k], 6, y, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      rightText(String(rate[k]) + " now / " + peak[k] + " peak", y + 4, 1);
+      const int16_t w = rate[k] > 40 ? 228 : rate[k] * 228 / 40;
+      tft.fillRect(6, y + 18, w, 6, hot ? WD_RED : WD_CYAN);
+      tft.fillRect(6 + w, y + 18, 228 - w, 6, WD_SURFACE);
+      if (loud[k] > -127) tft.drawString(String("loudest ") + addrStr(loudAddr[k]) + " " + loud[k] + "dBm", 6, y + 27, 1);
+    }
+  };
+
+  frame("BLE SPAM DETECT", false);
+  msg("READY", "alarms on popup-spam floods", "Flipper / ESP32 BLE spam", WD_DIM);
+  while (true) {
+    int c = control();
+    if (c == 0) { if (running) bleListenStop(); free(seen); return; }
+    if (c == 1 && !running) {
+      if (!bleListenStart()) { msg("BT LOCKED", "crash guard active", "", WD_AMBER); continue; }
+      running = true; win = millis(); attacks = 0; alarmUntil = 0;
+      memset(nseen, 0, sizeof(nseen)); memset(rate, 0, sizeof(rate)); memset(peak, 0, sizeof(peak));
+      for (int k = 0; k < SP_N; k++) loud[k] = -127;
+      logp = sdName("blespam", "log");
+      frame("BLE SPAM DETECT", true);
+      draw();
+    }
+    if (c == 2 && running) { bleListenStop(); running = false; frame("BLE SPAM DETECT", false); draw(); }
+    AdvRec r;
+    while (running && advPop(r)) {
+      const int k = spamKind(r);
+      if (k < 0) continue;
+      pkts[k]++;
+      uint32_t h = 2166136261u;
+      for (int i = 0; i < 6; i++) h = (h ^ r.addr[i]) * 16777619u;
+      uint32_t* set = seen + k * HN;
+      bool dup = false;
+      for (int i = 0; i < nseen[k]; i++) if (set[i] == h) { dup = true; break; }
+      if (!dup && nseen[k] < HN) set[nseen[k]++] = h;
+      if (r.rssi > loud[k]) { loud[k] = r.rssi; memcpy(loudAddr[k], r.addr, 6); }
+    }
+    if (running && millis() - win >= 5000) {
+      win = millis();
+      for (int k = 0; k < SP_N; k++) {
+        rate[k] = nseen[k];
+        if (rate[k] > peak[k]) peak[k] = rate[k];
+        if (rate[k] > SPAM_ADDRS) {
+          if (millis() >= alarmUntil) {
+            attacks++;
+            #ifdef HAS_SD
+              if (logp.length()) {
+                File f = SD.open(logp, FILE_APPEND);
+                if (f) { f.printf("%lu,%s,%u addrs/5s,loudest %s %ddBm\n", (unsigned long)(millis() / 1000), SP_NAME[k],
+                                  rate[k], addrStr(loudAddr[k]).c_str(), loud[k]); f.close(); }
+              }
+            #endif
+          }
+          alarmUntil = millis() + 8000;
+        }
+        nseen[k] = 0;
+        loud[k] = -127;
+      }
+    }
+    if (running && millis() - lastDraw > 1000) { lastDraw = millis(); draw(); }
+    delay(15);
+  }
+}
+#endif  // HAS_BT
+
+// ============================================================================
+// 10) Hidden Cam Finder: camera APs + stations that stream upstream
+// ============================================================================
+namespace {
+  // OUIs of common IP-camera makers (Hikvision, Dahua, Reolink, Wyze, Amcrest).
+  const uint8_t CAM_OUI[][3] = {
+    {0x4C,0xBD,0x8F},{0x44,0x19,0xB6},{0xC0,0x56,0xE3},{0xBC,0xAD,0x28},{0x28,0x57,0xBE},
+    {0x3C,0xEF,0x8C},{0x90,0x02,0xA9},{0xE0,0x50,0x8B},{0x14,0xA7,0x8B},
+    {0xEC,0x71,0xDB},{0x2C,0xAA,0x8E},{0x9C,0x8E,0xCD},
+  };
+  // SSID fragments used by cheap Wi-Fi cams in setup / hotspot mode.
+  const char* CAM_SSID[] = {"HDWIFICAM", "IPC", "IPCAM", "WIFICAM", "V380", "LOOKCAM", "YI_", "YICAM",
+                            "WANSVIEW", "CAMERA", "CAM_", "-CAM", "SPYCAM", "MINICAM", "CLOUDCAM",
+                            "ICSEE", "XMEYE", "CAMHI", "ESP32-CAM", "EZVIZ", "IMOU", "REOLINK", "WYZE"};
+
+  bool camOui(const uint8_t* m) {
+    for (auto& o : CAM_OUI) if ((m[0] & 0xFD) == o[0] && m[1] == o[1] && m[2] == o[2]) return true;
+    return false;
+  }
+  bool camSsid(const char* s) {
+    char up[33]; size_t i = 0;
+    for (; s[i] && i < 32; i++) up[i] = toupper((unsigned char)s[i]);
+    up[i] = 0;
+    for (const char* f : CAM_SSID) if (strstr(up, f)) return true;
+    return false;
+  }
+
+  struct CamSta { uint8_t mac[6], ch; int8_t rssi; uint32_t up, frames; bool oui; };
+  const uint8_t CS_MAX = 40;
+  CamSta* cs = nullptr;
+  volatile uint8_t cs_n = 0;
+  volatile uint8_t cs_ch = 1;
+  volatile int cs_focus = -1;
+  portMUX_TYPE cs_mux = portMUX_INITIALIZER_UNLOCKED;
+
+  void camSniff(void* buf, wifi_promiscuous_pkt_type_t type) {
+    if (type != WIFI_PKT_DATA || !cs) return;
+    const wifi_promiscuous_pkt_t* p = (const wifi_promiscuous_pkt_t*)buf;
+    const uint8_t* f = p->payload;
+    const uint16_t len = p->rx_ctrl.sig_len;
+    if (len < 24) return;
+    const uint8_t ds = f[1] & 3;
+    if (ds != 1) return;                         // ToDS only: station -> AP (upload)
+    const uint8_t* sa = f + 10;
+    portENTER_CRITICAL(&cs_mux);
+    int i = 0;
+    for (; i < cs_n; i++) if (!memcmp(cs[i].mac, sa, 6)) break;
+    if (i == cs_n && cs_n < CS_MAX) {
+      memcpy(cs[i].mac, sa, 6);
+      cs[i].up = 0; cs[i].frames = 0; cs[i].oui = camOui(sa);
+      cs_n++;
+    }
+    if (i < cs_n) {
+      cs[i].up += len; cs[i].frames++; cs[i].rssi = p->rx_ctrl.rssi; cs[i].ch = cs_ch;
+    }
+    portEXIT_CRITICAL(&cs_mux);
+  }
+}
+
+void SharkLab::camFinder() {
+  TFT_eSPI& tft = T();
+  struct CamAp { char ssid[33]; uint8_t bssid[6], ch; int8_t rssi; bool byOui; };
+  CamAp aps[8]; int naps = 0;
+  int page = 0;
+  bool done = false;
+  cs = (CamSta*)calloc(CS_MAX, sizeof(CamSta));
+  if (!cs) return;
+  const bool lan = onLan();
+  const uint8_t lanCh = lan ? WiFi.channel() : 0;
+  uint32_t lastF = 0, lastUp = 0;
+
+  auto sniffStop = [&]() {
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_promiscuous_rx_cb(nullptr);
+  };
+  auto camOrder = [&](uint8_t* o, int& n) {
+    n = 0;
+    for (int i = 0; i < cs_n; i++) if (cs[i].oui || cs[i].up > 60000) o[n++] = i;
+    for (int a = 0; a < n; a++)
+      for (int b = a + 1; b < n; b++)
+        if (cs[o[b]].oui > cs[o[a]].oui || (cs[o[b]].oui == cs[o[a]].oui && cs[o[b]].up > cs[o[a]].up)) { uint8_t t = o[a]; o[a] = o[b]; o[b] = t; }
+  };
+  auto drawResults = [&]() {
+    clearBody();
+    uint8_t o[CS_MAX]; int n; camOrder(o, n);
+    const int total = naps + n, per = 7, pages = total ? (total + per - 1) / per : 1;
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(total ? WD_AMBER : WD_CYAN, TFT_BLACK);
+    tft.drawString(total ? String(total) + " SUSPECT" + (total > 1 ? "S" : "") : String("NONE FOUND"), tft.width() / 2, 62, 4);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    tft.drawString(String("tap a station to track it   ") + (page + 1) + "/" + pages, 6, 80, 1);
+    for (int r = 0; r < per; r++) {
+      const int i = page * per + r;
+      if (i >= total) break;
+      const int16_t y = 94 + r * 26;
+      if (i < naps) {
+        tft.setTextColor(WD_AMBER, TFT_BLACK);
+        clip(String("AP ") + aps[i].ssid, 6, y, 170, 2);
+        tft.setTextColor(WD_GREY, TFT_BLACK);
+        rightText(String("ch") + aps[i].ch + " " + aps[i].rssi, y + 4, 1);
+        tft.drawString(macStr(aps[i].bssid) + (aps[i].byOui ? "  cam vendor" : "  cam-style name"), 6, y + 16, 1);
+      } else {
+        const CamSta& s = cs[o[i - naps]];
+        tft.setTextColor(s.oui ? WD_RED : WD_BONE, TFT_BLACK);
+        tft.drawString(macStr(s.mac), 6, y, 2);
+        tft.setTextColor(WD_GREY, TFT_BLACK);
+        rightText(String("ch") + s.ch + " " + s.rssi, y + 4, 1);
+        tft.drawString(String(s.oui ? "camera vendor  " : "streaming  ") + (s.up / 1024) + " KB up", 6, y + 16, 1);
+      }
+    }
+  };
+
+  frame("HIDDEN CAM FINDER", false, "SCAN", "STOP");
+  msg("READY", lan ? "sniffs your WiFi channel" : "scans all channels",
+      "cam APs + devices streaming video", WD_DIM);
+  while (true) {
+    int c = control();
+    if (c == 0) { cs_focus = -1; sniffStop(); free(cs); cs = nullptr; cs_n = 0; return; }
+    if (c == 2 && cs_focus >= 0) { cs_focus = -1; sniffStop(); frame("HIDDEN CAM FINDER", false, "SCAN", "STOP"); drawResults(); }
+    if (c == 1) {
+      cs_focus = -1; done = false; page = 0;
+      frame("HIDDEN CAM FINDER", true, "SCAN", "STOP");
+      msg("STEP 1/2", "looking for camera hotspots", "", WD_CYAN);
+      if (!lan) { esp_wifi_set_promiscuous(false); WiFi.mode(WIFI_STA); }
+      int n = WiFi.scanNetworks(false, true);
+      naps = 0;
+      for (int i = 0; i < n && naps < 8; i++) {
+        const wifi_ap_record_t* r = (const wifi_ap_record_t*)WiFi.getScanInfoByIndex(i);
+        if (!r) continue;
+        const bool o = camOui(r->bssid), s = camSsid((const char*)r->ssid);
+        if (!o && !s) continue;
+        CamAp& a = aps[naps++];
+        strlcpy(a.ssid, r->ssid[0] ? (const char*)r->ssid : "<hidden>", sizeof(a.ssid));
+        memcpy(a.bssid, r->bssid, 6); a.ch = r->primary; a.rssi = r->rssi; a.byOui = o;
+      }
+      WiFi.scanDelete();
+      cs_n = 0;
+      const uint8_t CH[] = {1, 6, 11, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 36, 40, 44, 48, 149, 153, 157, 161, 165};
+      wifi_promiscuous_filter_t flt = {.filter_mask = WIFI_PROMIS_FILTER_MASK_DATA};
+      esp_wifi_set_promiscuous_filter(&flt);
+      esp_wifi_set_promiscuous_rx_cb(&camSniff);
+      esp_wifi_set_promiscuous(true);
+      const uint32_t dwell = lan ? 15000 : 700;
+      const int nch = lan ? 1 : sizeof(CH);
+      bool abort = false;
+      for (int k = 0; k < nch && !abort; k++) {
+        cs_ch = lan ? lanCh : CH[k];
+        if (!lan) esp_wifi_set_channel(cs_ch, WIFI_SECOND_CHAN_NONE);
+        msg("STEP 2/2", (String("sniffing uploads ch ") + cs_ch).c_str(), (String(cs_n) + " stations so far").c_str(), WD_CYAN);
+        const uint32_t t = millis();
+        while (millis() - t < dwell) { if (control() == 0) { abort = true; break; } delay(20); }
+      }
+      sniffStop();
+      done = true;
+      #ifdef HAS_SD
+        String p = sdName("cams", "csv");
+        if (p.length()) {
+          File f = SD.open(p, FILE_WRITE);
+          if (f) {
+            f.println("kind,mac,ssid,channel,rssi,upload_bytes,cam_vendor");
+            for (int i = 0; i < naps; i++)
+              f.printf("ap,%s,\"%s\",%u,%d,,%d\n", macStr(aps[i].bssid).c_str(), aps[i].ssid, aps[i].ch, aps[i].rssi, aps[i].byOui);
+            for (int i = 0; i < cs_n; i++)
+              f.printf("sta,%s,,%u,%d,%lu,%d\n", macStr(cs[i].mac).c_str(), cs[i].ch, cs[i].rssi, (unsigned long)cs[i].up, cs[i].oui);
+            f.close();
+          }
+        }
+      #endif
+      frame("HIDDEN CAM FINDER", false, "SCAN", "STOP");
+      drawResults();
+    }
+    if (c == 3 && done && cs_focus < 0) {
+      uint8_t o[CS_MAX]; int n; camOrder(o, n);
+      const int total = naps + n;
+      if (g_ty >= 94) {
+        const int r = (g_ty - 94) / 26, i = page * 7 + r;
+        if (r < 7 && i >= naps && i < total) {
+          cs_focus = o[i - naps];
+          lastUp = cs[cs_focus].up; lastF = 0;
+          frame("TRACK STATION", true, "SCAN", "STOP");
+          cs_ch = cs[cs_focus].ch;
+          if (!lan) esp_wifi_set_channel(cs_ch, WIFI_SECOND_CHAN_NONE);
+          wifi_promiscuous_filter_t flt = {.filter_mask = WIFI_PROMIS_FILTER_MASK_DATA};
+          esp_wifi_set_promiscuous_filter(&flt);
+          esp_wifi_set_promiscuous_rx_cb(&camSniff);
+          esp_wifi_set_promiscuous(true);
+        }
+      } else { pageTap(page, (total + 6) / 7); drawResults(); }
+    }
+    if (cs_focus >= 0) {
+      if (millis() - lastF > 500) {
+        lastF = millis();
+        const CamSta& s = cs[cs_focus];
+        const uint32_t kbs = (s.up - lastUp) * 2 / 1024; lastUp = s.up;
+        clearBody();
+        tft.setTextColor(s.oui ? WD_RED : WD_CYAN, TFT_BLACK);
+        tft.drawString(macStr(s.mac), 6, 52, 2);
+        tft.setTextColor(WD_GREY, TFT_BLACK);
+        tft.drawString(String("ch ") + s.ch + "   STOP = results", 6, 72, 1);
+        tft.setTextDatum(MC_DATUM);
+        tft.setTextColor(WD_BONE, TFT_BLACK);
+        tft.drawString(String(s.rssi) + " dBm", tft.width() / 2, 124, 4);
+        tft.setTextColor(WD_GREY, TFT_BLACK);
+        tft.drawString(s.rssi > -45 ? "VERY CLOSE - search here" : s.rssi > -60 ? "close - warmer" : "far - move around",
+                       tft.width() / 2, 154, 2);
+        tft.setTextDatum(TL_DATUM);
+        rssiBar(10, 180, 220, 26, s.rssi);
+        tft.drawString(String("upload ") + kbs + " KB/s   total " + (s.up / 1024) + " KB", 6, 220, 2);
+      }
+    }
+    delay(20);
+  }
+}
+
+// ============================================================================
+// 11) DNS / MITM Check: DNS hijack, NXDOMAIN redirect, port-53 intercept,
+//     captive portal / HTTP tamper
+// ============================================================================
+namespace {
+  // Raw DNS A query. Returns number of A records, -1 timeout, -2 NXDOMAIN,
+  // -3 other error.
+  int dnsQuery(IPAddress server, const char* name, uint32_t* out, int max, uint16_t ms = 1500) {
+    uint8_t q[128]; int n = 0;
+    const uint16_t id = esp_random() & 0xFFFF;
+    q[n++] = id >> 8; q[n++] = id & 0xFF; q[n++] = 0x01; q[n++] = 0x00;
+    q[n++] = 0; q[n++] = 1; q[n++] = 0; q[n++] = 0; q[n++] = 0; q[n++] = 0; q[n++] = 0; q[n++] = 0;
+    const char* s = name;
+    while (*s && n < 110) {
+      const char* dot = strchr(s, '.');
+      const int l = dot ? dot - s : strlen(s);
+      q[n++] = l; memcpy(q + n, s, l); n += l;
+      s += l; if (*s == '.') s++;
+    }
+    q[n++] = 0; q[n++] = 0; q[n++] = 1; q[n++] = 0; q[n++] = 1;
+    WiFiUDP u;
+    if (!u.begin(40000 + (esp_random() % 20000))) return -3;
+    u.beginPacket(server, 53); u.write(q, n); u.endPacket();
+    const uint32_t t0 = millis();
+    uint8_t b[512];
+    int res = -1;
+    while (millis() - t0 < ms) {
+      int sz = u.parsePacket();
+      if (sz <= 0) { delay(5); continue; }
+      int len = u.read(b, sizeof(b));
+      if (len < 12 || b[0] != (id >> 8) || b[1] != (id & 0xFF)) continue;
+      const uint8_t rc = b[3] & 0x0F;
+      if (rc == 3) { res = -2; break; }
+      if (rc) { res = -3; break; }
+      const int an = (b[6] << 8) | b[7];
+      int i = 12;
+      while (i < len && b[i]) { if ((b[i] & 0xC0) == 0xC0) { i++; break; } i += b[i] + 1; }
+      i += 5;                                    // zero byte + qtype + qclass
+      int got = 0;
+      for (int a = 0; a < an && i + 10 < len; a++) {
+        if ((b[i] & 0xC0) == 0xC0) i += 2; else { while (i < len && b[i]) i += b[i] + 1; i++; }
+        if (i + 10 > len) break;
+        const uint16_t type = (b[i] << 8) | b[i + 1];
+        const uint16_t rl = (b[i + 8] << 8) | b[i + 9];
+        i += 10;
+        if (type == 1 && rl == 4 && i + 4 <= len && got < max) { memcpy(&out[got++], b + i, 4); }
+        i += rl;
+      }
+      res = got;
+      break;
+    }
+    u.stop();
+    return res;
+  }
+
+  struct CheckRow { const char* name; int8_t state; char detail[40]; };   // state 0 pass 1 warn 2 fail -1 n/a
+}
+
+void SharkLab::dnsCheck() {
+  if (!onLan()) { needLan("DNS / MITM CHECK"); return; }
+  TFT_eSPI& tft = T();
+  CheckRow rows[6];
+  int nrows = 0;
+  frame("DNS / MITM CHECK", false, "TEST", "CLEAR");
+  msg("READY", "is this WiFi lying to you?", "DNS hijack / intercept / portal", WD_DIM);
+
+  auto draw = [&]() {
+    clearBody();
+    int fails = 0, warns = 0;
+    for (int i = 0; i < nrows; i++) { if (rows[i].state == 2) fails++; if (rows[i].state == 1) warns++; }
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(fails ? WD_RED : warns ? WD_AMBER : WD_CYAN, TFT_BLACK);
+    tft.drawString(fails ? "TAMPERING FOUND" : warns ? "CHECK WARNINGS" : "NETWORK CLEAN", tft.width() / 2, 64, 4);
+    tft.setTextDatum(TL_DATUM);
+    for (int i = 0; i < nrows; i++) {
+      const int16_t y = 86 + i * 31;
+      const CheckRow& r = rows[i];
+      const uint16_t col = r.state == 2 ? WD_RED : r.state == 1 ? WD_AMBER : r.state == 0 ? WD_CYAN : WD_DIM;
+      const char* tag = r.state == 2 ? "FAIL" : r.state == 1 ? "WARN" : r.state == 0 ? "PASS" : "N/A";
+      tft.fillRect(6, y + 2, 34, 12, col);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextColor(TFT_BLACK, col);
+      tft.drawString(tag, 23, y + 8, 1);
+      tft.setTextDatum(TL_DATUM);
+      tft.setTextColor(WD_BONE, TFT_BLACK);
+      tft.drawString(r.name, 46, y, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      clip(r.detail, 46, y + 16, 188, 1);
+    }
+  };
+
+  while (true) {
+    int c = control();
+    if (c == 0) return;
+    if (c == 2) { nrows = 0; frame("DNS / MITM CHECK", false, "TEST", "CLEAR"); msg("CLEARED", "", "", WD_AMBER); }
+    if (c != 1) { delay(20); continue; }
+    if (!onLan()) { msg("WIFI LOST", "join again", "", WD_RED); continue; }
+    frame("DNS / MITM CHECK", true, "TEST", "CLEAR");
+    nrows = 0;
+    const IPAddress sys = WiFi.dnsIP();
+    uint32_t a[4];
+
+    // 1) Known answers through the network's resolver.
+    msg("TEST 1/5", "known DNS answers", "", WD_CYAN);
+    struct { const char* host; uint32_t ip1, ip2; } KN[] = {
+      {"one.one.one.one", (uint32_t)IPAddress(1, 1, 1, 1), (uint32_t)IPAddress(1, 0, 0, 1)},
+      {"dns.google",      (uint32_t)IPAddress(8, 8, 8, 8), (uint32_t)IPAddress(8, 8, 4, 4)},
+      {"dns.quad9.net",   (uint32_t)IPAddress(9, 9, 9, 9), (uint32_t)IPAddress(149, 112, 112, 112)},
+    };
+    int ok = 0, bad = 0, silent = 0;
+    String badHost;
+    for (auto& k : KN) {
+      const int n = dnsQuery(sys, k.host, a, 4);
+      if (n <= 0) { silent++; continue; }
+      bool good = false;
+      for (int i = 0; i < n; i++) if (a[i] == k.ip1 || a[i] == k.ip2) good = true;
+      if (good) ok++; else { bad++; badHost = String(k.host) + " -> " + ipStr(a[0]); }
+    }
+    { CheckRow& r = rows[nrows++]; r.name = "DNS answers";
+      if (bad) { r.state = 2; snprintf(r.detail, sizeof(r.detail), "forged: %s", badHost.c_str()); }
+      else if (!ok) { r.state = 1; snprintf(r.detail, sizeof(r.detail), "resolver %s silent", sys.toString().c_str()); }
+      else { r.state = 0; snprintf(r.detail, sizeof(r.detail), "%d/3 correct via %s", ok, sys.toString().c_str()); } }
+
+    // 2) NXDOMAIN redirect: a name that cannot exist.
+    msg("TEST 2/5", "fake-domain redirect", "", WD_CYAN);
+    char fake[48];
+    snprintf(fake, sizeof(fake), "shark%08lx.example.com", (unsigned long)esp_random());
+    { const int n = dnsQuery(sys, fake, a, 4);
+      CheckRow& r = rows[nrows++]; r.name = "NXDOMAIN redirect";
+      if (n > 0) { r.state = 2; snprintf(r.detail, sizeof(r.detail), "fake name -> %s (ad/MITM)", ipStr(a[0]).c_str()); }
+      else if (n == -2 || n == 0) { r.state = 0; strlcpy(r.detail, "fake names correctly fail", sizeof(r.detail)); }
+      else { r.state = 1; strlcpy(r.detail, "no reply from resolver", sizeof(r.detail)); } }
+
+    // 3) Port-53 interception: ask a black-hole address (TEST-NET-1).
+    msg("TEST 3/5", "DNS interception", "", WD_CYAN);
+    { const int n = dnsQuery(IPAddress(192, 0, 2, 53), "one.one.one.one", a, 4, 1800);
+      CheckRow& r = rows[nrows++]; r.name = "Port 53 intercept";
+      if (n != -1) { r.state = 2; strlcpy(r.detail, "dead IP answered: DNS hijacked", sizeof(r.detail)); }
+      else { r.state = 0; strlcpy(r.detail, "no transparent DNS proxy", sizeof(r.detail)); } }
+
+    // 4) Direct to a public resolver (is outside DNS blocked / redirected?).
+    msg("TEST 4/5", "public DNS reachable", "", WD_CYAN);
+    { const int n = dnsQuery(IPAddress(1, 1, 1, 1), "dns.google", a, 4);
+      CheckRow& r = rows[nrows++]; r.name = "Public DNS 1.1.1.1";
+      bool good = false;
+      for (int i = 0; i < n; i++) if (a[i] == (uint32_t)IPAddress(8, 8, 8, 8) || a[i] == (uint32_t)IPAddress(8, 8, 4, 4)) good = true;
+      if (n > 0 && !good) { r.state = 2; snprintf(r.detail, sizeof(r.detail), "forged answer %s", ipStr(a[0]).c_str()); }
+      else if (n <= 0) { r.state = 1; strlcpy(r.detail, "blocked (only local DNS allowed)", sizeof(r.detail)); }
+      else { r.state = 0; strlcpy(r.detail, "reachable, answers correct", sizeof(r.detail)); } }
+
+    // 5) Captive portal / HTTP tampering.
+    msg("TEST 5/5", "captive portal / HTTP", "", WD_CYAN);
+    { CheckRow& r = rows[nrows++]; r.name = "Captive / HTTP";
+      WiFiClient cl;
+      cl.setTimeout(4);
+      int code = -1;
+      String loc;
+      if (cl.connect("connectivitycheck.gstatic.com", 80, 4000)) {
+        cl.print("GET /generate_204 HTTP/1.1\r\nHost: connectivitycheck.gstatic.com\r\nConnection: close\r\n\r\n");
+        const uint32_t t0 = millis();
+        String line;
+        while (millis() - t0 < 4000 && (cl.connected() || cl.available())) {
+          if (!cl.available()) { delay(5); continue; }
+          line = cl.readStringUntil('\n');
+          if (code < 0 && line.startsWith("HTTP/")) code = line.substring(9, 12).toInt();
+          if (line.startsWith("Location:") || line.startsWith("location:")) loc = line.substring(9);
+          if (line == "\r") break;
+        }
+        cl.stop();
+      }
+      loc.trim();
+      if (code == 204) { r.state = 0; strlcpy(r.detail, "no portal, HTTP untouched", sizeof(r.detail)); }
+      else if (code < 0) { r.state = 1; strlcpy(r.detail, "no internet / HTTP blocked", sizeof(r.detail)); }
+      else { r.state = 2; snprintf(r.detail, sizeof(r.detail), "HTTP %d %s", code, loc.length() ? loc.c_str() : "rewritten"); } }
+
+    #ifdef HAS_SD
+      String p = sdName("dnscheck", "txt");
+      if (p.length()) {
+        File f = SD.open(p, FILE_WRITE);
+        if (f) {
+          f.printf("ssid=%s dns=%s gw=%s\n", WiFi.SSID().c_str(), sys.toString().c_str(), WiFi.gatewayIP().toString().c_str());
+          for (int i = 0; i < nrows; i++) f.printf("%s: %d %s\n", rows[i].name, rows[i].state, rows[i].detail);
+          f.close();
+        }
+      }
+    #endif
+    frame("DNS / MITM CHECK", false, "TEST", "CLEAR");
+    draw();
+  }
+}
+
+// ============================================================================
+// 12) New Device Alert: ARP-sweeps the /24 and alarms when a new MAC joins
+// ============================================================================
+namespace {
+  struct NetDev { uint8_t mac[6]; uint32_t ip, first, last; bool base; };
+  const uint8_t ND_MAX = 96;
+
+  // ARP sweep in small batches (lwIP's ARP table holds only 10 entries).
+  int arpSweep(NetDev* d, int n, bool baseline, int& fresh, uint32_t* newest) {
+    struct netif* nif = (struct netif*)esp_netif_get_netif_impl(staIf());
+    if (!nif) return n;
+    const uint32_t me = (uint32_t)WiFi.localIP();
+    const uint32_t net = me & (uint32_t)WiFi.subnetMask();
+    fresh = 0;
+    for (int base = 1; base < 255; base += 6) {
+      LOCK_TCPIP_CORE();
+      for (int h = base; h < base + 6 && h < 255; h++) {
+        ip4_addr_t ip; ip.addr = net | ((uint32_t)h << 24);
+        if (ip.addr != me) etharp_request(nif, &ip);
+      }
+      UNLOCK_TCPIP_CORE();
+      delay(140);
+      LOCK_TCPIP_CORE();
+      for (size_t i = 0; i < ARP_TABLE_SIZE; i++) {
+        ip4_addr_t* ip; struct netif* ni; struct eth_addr* e;
+        if (!etharp_get_entry(i, &ip, &ni, &e)) continue;
+        int k = 0;
+        for (; k < n; k++) if (!memcmp(d[k].mac, e->addr, 6)) break;
+        if (k == n) {
+          if (n >= ND_MAX) continue;
+          memcpy(d[n].mac, e->addr, 6);
+          d[n].first = millis(); d[n].base = baseline;
+          if (!baseline) { fresh++; if (newest) *newest = n; }
+          n++;
+        }
+        d[k].ip = ip->addr; d[k].last = millis();
+      }
+      UNLOCK_TCPIP_CORE();
+      uint16_t tx, ty;
+      if (display_obj.updateTouch(&tx, &ty, 350) && ty >= 278 && tx < 80) break;   // BACK aborts
+    }
+    return n;
+  }
+}
+
+void SharkLab::newDeviceAlert() {
+  if (!onLan()) { needLan("NEW DEVICE ALERT"); return; }
+  TFT_eSPI& tft = T();
+  NetDev* d = (NetDev*)calloc(ND_MAX, sizeof(NetDev));
+  if (!d) return;
+  int n = 0, page = 0, alerts = 0;
+  bool running = false;
+  uint32_t last = 0, sweeps = 0, alarmUntil = 0;
+  String logp;
+
+  auto draw = [&]() {
+    clearBody();
+    int nw = 0;
+    for (int i = 0; i < n; i++) if (!d[i].base) nw++;
+    const bool alarm = millis() < alarmUntil;
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(alarm ? WD_RED : WD_CYAN, TFT_BLACK);
+    tft.drawString(alarm ? "NEW DEVICE!" : running ? "WATCHING" : "STOPPED", tft.width() / 2, 62, 4);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    tft.drawString(String("known ") + (n - nw) + "   new " + nw + "   sweeps " + sweeps, 6, 80, 1);
+    // New devices first, newest on top; then the baseline.
+    int o[ND_MAX], m = 0;
+    for (int i = n - 1; i >= 0; i--) if (!d[i].base) o[m++] = i;
+    for (int i = 0; i < n; i++) if (d[i].base) o[m++] = i;
+    const int per = 7, pages = m ? (m + per - 1) / per : 1;
+    rightText(String(page + 1) + "/" + pages, 80, 1);
+    for (int r = 0; r < per; r++) {
+      const int i = page * per + r;
+      if (i >= m) break;
+      const NetDev& x = d[o[i]];
+      const int16_t y = 94 + r * 26;
+      const bool gone = millis() - x.last > 180000;
+      tft.setTextColor(!x.base ? WD_RED : gone ? WD_DIM : WD_BONE, TFT_BLACK);
+      tft.drawString(ipStr(x.ip), 6, y, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      rightText(!x.base ? "NEW" : gone ? "gone" : "", y + 4, 1);
+      tft.drawString(macStr(x.mac) + ((x.mac[0] & 0x02) ? "  private MAC" : ""), 6, y + 16, 1);
+    }
+  };
+
+  frame("NEW DEVICE ALERT", false);
+  msg("READY", "learns who is on this WiFi,", "then alarms when someone joins", WD_DIM);
+  while (true) {
+    int c = control();
+    if (c == 0) { free(d); return; }
+    if (c == 1 && !running) {
+      running = true; n = 0; sweeps = 0; alerts = 0; page = 0; alarmUntil = 0;
+      logp = sdName("newdev", "log");
+      frame("NEW DEVICE ALERT", true);
+      msg("LEARNING", "sweeping the /24 (2 passes)", "", WD_CYAN);
+      int f;
+      n = arpSweep(d, n, true, f, nullptr);
+      n = arpSweep(d, n, true, f, nullptr);
+      sweeps = 2;
+      last = millis();
+      draw();
+    }
+    if (c == 2 && running) { running = false; frame("NEW DEVICE ALERT", false); draw(); }
+    if (c == 3 && n) {
+      if (millis() < alarmUntil) alarmUntil = 0;
+      else pageTap(page, (n + 6) / 7);
+      draw();
+    }
+    if (running && millis() - last > 30000) {
+      if (!onLan()) { msg("WIFI LOST", "paused", "", WD_AMBER); last = millis(); continue; }
+      int fresh = 0; uint32_t newest = 0;
+      n = arpSweep(d, n, false, fresh, &newest);
+      sweeps++;
+      last = millis();
+      if (fresh) {
+        alerts += fresh;
+        alarmUntil = millis() + 60000;
+        page = 0;
+        #ifdef HAS_SD
+          if (logp.length()) {
+            File f = SD.open(logp, FILE_APPEND);
+            if (f) { f.printf("%lu,new,%s,%s\n", (unsigned long)(millis() / 1000), ipStr(d[newest].ip).c_str(),
+                              macStr(d[newest].mac).c_str()); f.close(); }
+          }
+        #endif
+      }
+      draw();
+    }
+    delay(20);
+  }
+}
+
+// ============================================================================
+// 13) Shark Guard: every detector at once (WiFi + BLE), one threat feed
+// ============================================================================
+namespace {
+  struct GEvent { uint32_t t; uint8_t lvl; char txt[42]; };   // lvl 0 info 1 warn 2 crit
+  const uint8_t GE_MAX = 40;
+  GEvent* ge = nullptr;
+  uint8_t ge_n = 0, ge_head = 0;
+
+  void gEvent(uint8_t lvl, const String& s, const String& logp) {
+    GEvent& e = ge[ge_head];
+    e.t = millis(); e.lvl = lvl;
+    strlcpy(e.txt, s.c_str(), sizeof(e.txt));
+    ge_head = (ge_head + 1) % GE_MAX;
+    if (ge_n < GE_MAX) ge_n++;
+    #ifdef HAS_SD
+      if (logp.length()) {
+        File f = SD.open(logp, FILE_APPEND);
+        if (f) { f.printf("%lu,%s,%s\n", (unsigned long)(millis() / 1000), lvl == 2 ? "CRIT" : lvl ? "WARN" : "INFO", e.txt); f.close(); }
+      }
+    #endif
+  }
+
+  // WiFi side, filled by the promiscuous callback.
+  struct GSsid { uint32_t h; uint8_t open, secure, alerted; uint8_t ob[6]; char name[33]; };
+  const uint8_t GS_MAX = 64;
+  const uint16_t GB_MAX = 256;
+  struct GWifi {
+    uint32_t deauth, beacons, newBssid, pwn;
+    uint8_t lastDeauthSrc[6]; int8_t deauthRssi;
+    uint8_t pwnMac[6];
+    uint32_t bssid[GB_MAX]; uint16_t nb;
+    GSsid ss[GS_MAX]; uint8_t ns;
+    int8_t twin;                                 // index of a new twin to report, -1 none
+  };
+  GWifi* gw = nullptr;
+  portMUX_TYPE gw_mux = portMUX_INITIALIZER_UNLOCKED;
+
+  uint32_t fnv(const uint8_t* p, int n) {
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < n; i++) h = (h ^ p[i]) * 16777619u;
+    return h;
+  }
+
+  void guardSniff(void* buf, wifi_promiscuous_pkt_type_t type) {
+    if (type != WIFI_PKT_MGMT || !gw) return;
+    const wifi_promiscuous_pkt_t* p = (const wifi_promiscuous_pkt_t*)buf;
+    const uint8_t* f = p->payload;
+    const int len = p->rx_ctrl.sig_len;
+    if (len < 24) return;
+    const uint8_t st = (f[0] >> 4) & 0x0F;
+    portENTER_CRITICAL(&gw_mux);
+    if (st == 0x0C || st == 0x0A) {              // deauth / disassoc
+      gw->deauth++;
+      memcpy(gw->lastDeauthSrc, f + 10, 6);
+      gw->deauthRssi = p->rx_ctrl.rssi;
+    } else if (st == 0x08 && len > 38) {         // beacon
+      gw->beacons++;
+      const uint8_t* bssid = f + 16;
+      static const uint8_t PWN[6] = {0xDE, 0xAD, 0xBE, 0xEF, 0xDE, 0xAD};
+      if (!memcmp(f + 10, PWN, 6)) gw->pwn++;
+      const uint32_t bh = fnv(bssid, 6);
+      bool seen = false;
+      for (uint16_t i = 0; i < gw->nb; i++) if (gw->bssid[i] == bh) { seen = true; break; }
+      if (!seen && gw->nb < GB_MAX) { gw->bssid[gw->nb++] = bh; gw->newBssid++; }
+      const bool priv = f[34] & 0x10;            // capability: privacy bit
+      if (f[36] == 0 && f[37] > 0 && f[37] <= 32 && 38 + f[37] <= len) {
+        const uint8_t sl = f[37];
+        const uint32_t sh = fnv(f + 38, sl);
+        int k = 0;
+        for (; k < gw->ns; k++) if (gw->ss[k].h == sh) break;
+        if (k == gw->ns && gw->ns < GS_MAX) {
+          GSsid& s = gw->ss[gw->ns++];
+          memset(&s, 0, sizeof(s));
+          s.h = sh; memcpy(s.name, f + 38, sl); s.name[sl] = 0;
+        }
+        if (k < gw->ns) {
+          GSsid& s = gw->ss[k];
+          if (priv) s.secure = 1; else { s.open = 1; memcpy(s.ob, bssid, 6); }
+          if (s.open && s.secure && !s.alerted) { s.alerted = 1; gw->twin = k; }
+        }
+      }
+    }
+    portEXIT_CRITICAL(&gw_mux);
+  }
+}
+
+void SharkLab::sharkGuard() {
+  TFT_eSPI& tft = T();
+  ge = (GEvent*)calloc(GE_MAX, sizeof(GEvent));
+  gw = (GWifi*)calloc(1, sizeof(GWifi));
+  if (!ge || !gw) { free(ge); free(gw); ge = nullptr; gw = nullptr; return; }
+  gw->twin = -1;
+  ge_n = ge_head = 0;
+  bool running = false, ble = false;
+  uint8_t threat = 0;                           // 0 clear 1 warn 2 crit
+  uint32_t t0 = 0, lastSec = 0, lastHop = 0, lastDraw = 0, warm = 0;
+  uint32_t deauthRate = 0, beaconFloodCool = 0, deauthCool = 0, pwnCool = 0, spamCool = 0;
+  uint32_t advs = 0;
+  bool warmed = false;
+  uint8_t hopI = 0;
+  const bool lan = onLan();
+  String logp;
+  const uint8_t CH[] = {1, 6, 11, 36, 2, 7, 12, 40, 3, 8, 13, 44, 4, 9, 48, 5, 10, 149, 153, 157, 161, 165};
+  #if defined(HAS_BT)
+    Tracker* tk = (Tracker*)calloc(TK_MAX, sizeof(Tracker));
+    uint8_t ntk = 0;
+    uint32_t spamSeen[SP_N][16]; uint8_t spamN[SP_N] = {0};
+    uint32_t spamWin = 0;
+  #endif
+
+  auto stopAll = [&]() {
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_promiscuous_rx_cb(nullptr);
+    #if defined(HAS_BT)
+      if (ble) bleListenStop();
+    #endif
+    ble = false;
+  };
+  auto draw = [&]() {
+    clearBody();
+    const uint16_t col = threat == 2 ? WD_RED : threat == 1 ? WD_AMBER : WD_CYAN;
+    tft.fillRect(0, 46, tft.width(), 26, col);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(TFT_BLACK, col);
+    tft.drawString(!running ? "GUARD OFF" : threat == 2 ? "THREAT DETECTED" : threat == 1 ? "SUSPICIOUS" : "ALL CLEAR",
+                   tft.width() / 2, 59, 4);
+    tft.setTextDatum(TL_DATUM);
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    const uint32_t up = running ? (millis() - t0) / 1000 : 0;
+    uint8_t ch = 0; wifi_second_chan_t sc; esp_wifi_get_channel(&ch, &sc);
+    tft.drawString(String("up ") + up / 60 + "m  ch" + ch + "  deauth/s " + deauthRate + "  APs " + gw->nb, 6, 76, 1);
+    tft.drawString(String("BLE ") + (ble ? String(advs) + " adv" : String("off")) +
+                   #if defined(HAS_BT)
+                   "  trackers " + ntk +
+                   #endif
+                   "  events " + ge_n + "  tap=ack", 6, 87, 1);
+    if (!ge_n) {
+      tft.setTextColor(WD_DIM, TFT_BLACK);
+      tft.drawString(running ? "watching WiFi + BLE..." : "press START", 6, 120, 2);
+      return;
+    }
+    for (int r = 0; r < 11 && r < ge_n; r++) {
+      const GEvent& e = ge[(ge_head + GE_MAX - 1 - r) % GE_MAX];
+      const int16_t y = 100 + r * 16;
+      const uint32_t ago = (millis() - e.t) / 1000;
+      tft.setTextColor(e.lvl == 2 ? WD_RED : e.lvl ? WD_AMBER : WD_GREY, TFT_BLACK);
+      String a = ago < 60 ? String(ago) + "s" : String(ago / 60) + "m";
+      tft.drawString(a, 6, y, 1);
+      clip(e.txt, 34, y, 200, 1);
+    }
+  };
+
+  frame("SHARK GUARD", false);
+  msg("READY", "every detector at once:", "deauth, twins, spam, trackers, pwn", WD_DIM);
+  while (true) {
+    int c = control();
+    if (c == 0) {
+      stopAll();
+      #if defined(HAS_BT)
+        free(tk);
+      #endif
+      free(ge); free(gw); ge = nullptr; gw = nullptr;
+      return;
+    }
+    if (c == 1 && !running) {
+      memset(gw, 0, sizeof(GWifi)); gw->twin = -1;
+      ge_n = ge_head = 0; threat = 0;
+      #if defined(HAS_BT)
+        ntk = 0; memset(spamN, 0, sizeof(spamN)); spamWin = millis();
+      #endif
+      logp = sdName("guard", "log");
+      if (!lan) { WiFi.mode(WIFI_STA); WiFi.disconnect(); }
+      wifi_promiscuous_filter_t flt = {.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT};
+      esp_wifi_set_promiscuous_filter(&flt);
+      esp_wifi_set_promiscuous_rx_cb(&guardSniff);
+      esp_wifi_set_promiscuous(true);
+      #if defined(HAS_BT)
+        ble = bleListenStart();
+      #endif
+      running = true; warmed = false; t0 = warm = lastSec = millis();
+      frame("SHARK GUARD", true);
+      gEvent(0, String("guard on") + (lan ? " (WiFi joined: 1 channel)" : " (hopping 2.4+5GHz)"), logp);
+      if (!ble) gEvent(1, "BLE unavailable - WiFi only", logp);
+      draw();
+    }
+    if (c == 2 && running) {
+      stopAll(); running = false;
+      gEvent(0, "guard stopped", logp);
+      frame("SHARK GUARD", false); draw();
+    }
+    if (c == 3) { threat = 0; draw(); }
+
+    if (running) {
+      // Channel hop (stay put while joined to a network).
+      if (!lan && millis() - lastHop > 300) {
+        lastHop = millis();
+        hopI = (hopI + 1) % sizeof(CH);
+        esp_wifi_set_channel(CH[hopI], WIFI_SECOND_CHAN_NONE);
+      }
+      // Once a second: turn counters into events.
+      if (millis() - lastSec >= 1000) {
+        lastSec = millis();
+        uint32_t de, nb, pw; uint8_t src[6]; int8_t dr; int8_t tw; GSsid twin;
+        portENTER_CRITICAL(&gw_mux);
+        de = gw->deauth; gw->deauth = 0;
+        nb = gw->newBssid; if (millis() - warm >= 10000) gw->newBssid = 0;
+        pw = gw->pwn; gw->pwn = 0;
+        memcpy(src, gw->lastDeauthSrc, 6); dr = gw->deauthRssi;
+        tw = gw->twin; if (tw >= 0) { twin = gw->ss[tw]; gw->twin = -1; }
+        portEXIT_CRITICAL(&gw_mux);
+        deauthRate = de;
+        if (de >= (lan ? 10u : 4u) && millis() > deauthCool) {
+          deauthCool = millis() + 15000; threat = 2;
+          gEvent(2, String("DEAUTH ATTACK ") + de + "/s from " + macStr(src).substring(9) + " " + dr, logp);
+        }
+        if (millis() - warm > 10000) {            // after learning the area
+          warm = millis();
+          if (!warmed) warmed = true;              // first window = learning the area
+          else if (nb > 40 && millis() > beaconFloodCool) {
+            beaconFloodCool = millis() + 30000; if (threat < 2) threat = 2;
+            gEvent(2, String("BEACON SPAM: ") + nb + " fake APs / 10s", logp);
+          }
+        }
+        if (pw && millis() > pwnCool) { pwnCool = millis() + 60000; if (threat < 1) threat = 1; gEvent(1, "Pwnagotchi nearby", logp); }
+        if (tw >= 0) {
+          threat = 2;
+          gEvent(2, String("EVIL TWIN \"") + twin.name + "\" open copy", logp);
+        }
+      }
+      #if defined(HAS_BT)
+        AdvRec r;
+        while (ble && advPop(r)) {
+          advs++;
+          const int s = spamKind(r);
+          if (s >= 0) {
+            const uint32_t h = fnv(r.addr, 6);
+            bool dup = false;
+            for (int i = 0; i < spamN[s]; i++) if (spamSeen[s][i] == h) { dup = true; break; }
+            if (!dup && spamN[s] < 16) spamSeen[s][spamN[s]++] = h;
+          }
+          const int k = tk ? trackerKind(r) : -1;
+          if (k >= 0) {
+            int i = 0;
+            for (; i < ntk; i++) if (!memcmp(tk[i].addr, r.addr, 6)) break;
+            if (i == ntk) {
+              if (ntk >= TK_MAX) continue;
+              ntk++;
+              memcpy(tk[i].addr, r.addr, 6); tk[i].kind = k; tk[i].first = millis(); tk[i].hits = 0; tk[i].best = 0;
+              gEvent(0, String(TK_NAME[k]) + " seen " + r.rssi + "dBm", logp);
+            }
+            tk[i].last = millis(); tk[i].rssi = r.rssi; tk[i].hits++;
+            if (!tk[i].best && tk[i].last - tk[i].first >= 10UL * 60UL * 1000UL) {
+              tk[i].best = 1; if (threat < 2) threat = 2;     // best = "follow alert sent"
+              gEvent(2, String("TRACKER FOLLOWING: ") + TK_NAME[k], logp);
+            }
+          }
+        }
+        if (ble && millis() - spamWin >= 5000) {
+          spamWin = millis();
+          for (int s = 0; s < SP_N; s++) {
+            if (spamN[s] > 8 && millis() > spamCool) {
+              spamCool = millis() + 15000; threat = 2;
+              gEvent(2, String("BLE SPAM: ") + SP_NAME[s] + " x" + spamN[s], logp);
+            }
+            spamN[s] = 0;
+          }
+        }
+      #endif
+      if (millis() - lastDraw > 1000) { lastDraw = millis(); draw(); }
+    }
+    delay(10);
+  }
+}
+
 #endif

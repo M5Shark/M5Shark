@@ -2595,4 +2595,1168 @@ void SharkLab::sharkGuard() {
   }
 }
 
+// ============================================================================
+// App Hacking (R158): web/app recon for networks you own or may test.
+// Web App Finder picks a target; the other web tools use it (default: the
+// gateway). Nothing here writes to a target: requests are plain GETs and
+// read-only protocol probes.
+// ============================================================================
+#include <WiFiClientSecure.h>
+#include "mbedtls/x509_crt.h"
+
+namespace {
+  struct AppTarget { uint32_t ip; uint16_t port; bool tls; bool set; };
+  AppTarget app_tgt = {0, 80, false, false};
+
+  AppTarget appTarget() {
+    if (app_tgt.set) return app_tgt;
+    return {(uint32_t)WiFi.gatewayIP(), 80, false, false};
+  }
+
+  String tgtStr(const AppTarget& t) {
+    return String(t.tls ? "https://" : "http://") + ipStr(t.ip) + ":" + t.port;
+  }
+
+  bool tlsPort(uint16_t p) { return p == 443 || p == 8443; }
+
+  // BACK pressed during a long scan (non-blocking check).
+  bool backTap() {
+    uint16_t tx, ty;
+    return display_obj.updateTouch(&tx, &ty, 350) && ty >= 278 && tx < 80;
+  }
+
+  bool tcpOpen(uint32_t ip, uint16_t port, int32_t ms) {
+    WiFiClient c;
+    const bool ok = c.connect(IPAddress(ip), port, ms);
+    c.stop();
+    return ok;
+  }
+
+  struct HttpRes { int code = -1; String hdr; String body; };   // hdr is lower case
+
+  // One GET over HTTP or HTTPS (certificate not checked: this is recon).
+  bool httpGet(uint32_t ip, uint16_t port, bool tls, const char* path, HttpRes& r,
+               size_t max_body = 1024, uint32_t ms = 3000) {
+    WiFiClient plain;
+    WiFiClientSecure secure;
+    NetworkClient* c = &plain;
+    if (tls) { secure.setInsecure(); secure.setHandshakeTimeout(5); c = &secure; }
+    if (!c->connect(IPAddress(ip), port, (int32_t)ms)) return false;
+    c->print(String("GET ") + path + " HTTP/1.0\r\nHost: " + ipStr(ip) +
+             "\r\nUser-Agent: Mozilla/5.0 (M5Shark)\r\nAccept: */*\r\nConnection: close\r\n\r\n");
+    const uint32_t t0 = millis();
+    bool in_body = false;
+    String line;
+    while ((c->connected() || c->available()) && millis() - t0 < ms) {
+      if (!c->available()) { delay(5); continue; }
+      if (!in_body) {
+        line = c->readStringUntil('\n');
+        if (r.code < 0 && line.startsWith("HTTP/")) r.code = line.substring(9, 12).toInt();
+        else if (line == "\r" || line.length() == 0) in_body = true;
+        else if (r.hdr.length() < 1500) { line.toLowerCase(); r.hdr += line; r.hdr += "\n"; }
+      } else {
+        while (c->available() && r.body.length() < max_body) r.body += (char)c->read();
+        if (r.body.length() >= max_body) break;
+      }
+    }
+    c->stop();
+    return r.code > 0;
+  }
+
+  // Value of a header (name in lower case, without colon) or "".
+  String hval(const String& hdr, const char* name) {
+    String key = String("\n") + name + ":";
+    String h = String("\n") + hdr;
+    int i = h.indexOf(key);
+    if (i < 0) return "";
+    i += key.length();
+    int e = h.indexOf('\n', i);
+    String v = h.substring(i, e < 0 ? h.length() : e);
+    v.trim();
+    return v;
+  }
+
+  String htmlTitle(const String& body) {
+    String low = body; low.toLowerCase();
+    int a = low.indexOf("<title");
+    if (a < 0) return "";
+    a = low.indexOf('>', a);
+    if (a < 0) return "";
+    int b = low.indexOf("</title", a);
+    String t = body.substring(a + 1, b < 0 ? min((int)body.length(), a + 60) : b);
+    t.trim();
+    t.replace("\n", " "); t.replace("\r", "");
+    return t;
+  }
+
+  // Live hosts on the /24 via the ARP sweep (sorted by IP). Returns count.
+  int liveHosts(uint32_t* out, int max) {
+    NetDev* d = (NetDev*)calloc(ND_MAX, sizeof(NetDev));
+    if (!d) return 0;
+    int fresh = 0;
+    int n = arpSweep(d, 0, true, fresh, nullptr);
+    int k = 0;
+    const uint32_t gw = (uint32_t)WiFi.gatewayIP();
+    bool have_gw = false;
+    for (int i = 0; i < n && k < max; i++) if (d[i].ip) { out[k++] = d[i].ip; if (d[i].ip == gw) have_gw = true; }
+    if (!have_gw && gw && k < max) out[k++] = gw;
+    free(d);
+    for (int a = 0; a < k; a++)
+      for (int b = a + 1; b < k; b++)
+        if (__builtin_bswap32(out[b]) < __builtin_bswap32(out[a])) { uint32_t t = out[a]; out[a] = out[b]; out[b] = t; }
+    return k;
+  }
+
+  void tgtLine(const AppTarget& t) {
+    TFT_eSPI& tft = T();
+    tft.fillRect(0, CY0, tft.width(), 14, TFT_BLACK);
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    tft.drawString("TARGET", 6, CY0 + 2, 1);
+    tft.setTextColor(t.set ? WD_CYAN : WD_AMBER, TFT_BLACK);
+    clip(tgtStr(t) + (t.set ? "" : "  (gateway)"), 48, CY0 + 2, 186, 1);
+  }
+
+  // Pass / warn / fail rows, like the DNS check (up to 8 rows).
+  void drawRows(const char* ok_title, CheckRow* rows, int n, int16_t top) {
+    TFT_eSPI& tft = T();
+    int fails = 0, warns = 0;
+    for (int i = 0; i < n; i++) { if (rows[i].state == 2) fails++; if (rows[i].state == 1) warns++; }
+    tft.fillRect(0, top, tft.width(), CY1 - top, TFT_BLACK);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(fails ? WD_RED : warns ? WD_AMBER : WD_CYAN, TFT_BLACK);
+    tft.drawString(fails ? "ISSUES FOUND" : warns ? "CHECK WARNINGS" : ok_title, tft.width() / 2, top + 10, 2);
+    tft.setTextDatum(TL_DATUM);
+    const int16_t step = n > 6 ? 25 : 31;
+    for (int i = 0; i < n; i++) {
+      const int16_t y = top + 24 + i * step;
+      const CheckRow& r = rows[i];
+      const uint16_t col = r.state == 2 ? WD_RED : r.state == 1 ? WD_AMBER : r.state == 0 ? WD_CYAN : WD_DIM;
+      const char* tag = r.state == 2 ? "FAIL" : r.state == 1 ? "WARN" : r.state == 0 ? "PASS" : "N/A";
+      tft.fillRect(6, y + 2, 34, 12, col);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextColor(TFT_BLACK, col);
+      tft.drawString(tag, 23, y + 8, 1);
+      tft.setTextDatum(TL_DATUM);
+      tft.setTextColor(WD_BONE, TFT_BLACK);
+      clip(r.name, 46, y, 188, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      clip(r.detail, 46, y + 15, 188, 1);
+    }
+  }
+
+  void saveRows(const char* stem, const AppTarget& t, CheckRow* rows, int n) {
+    #ifdef HAS_SD
+      String p = sdName(stem, "txt");
+      if (!p.length()) return;
+      File f = SD.open(p, FILE_WRITE);
+      if (!f) return;
+      f.printf("target=%s ssid=%s\n", tgtStr(t).c_str(), WiFi.SSID().c_str());
+      for (int i = 0; i < n; i++) f.printf("%s: %d %s\n", rows[i].name, rows[i].state, rows[i].detail);
+      f.close();
+    #endif
+  }
+
+  // --- Web App Finder ---------------------------------------------------------
+  struct AppHit { uint32_t ip; uint16_t port; bool tls; int16_t code; char server[22]; char title[30]; };
+  const uint8_t HIT_MAX = 40;
+  const uint16_t WEB_PORTS[] = {80, 443, 8080, 8443, 8000, 8888, 3000, 5000, 9000, 81};
+
+  void hitsDraw(AppHit* h, int n, int page) {
+    TFT_eSPI& tft = T();
+    clearBody();
+    const int per = 7, pages = n ? (n + per - 1) / per : 1;
+    tft.setTextColor(WD_BONE, TFT_BLACK);
+    tft.drawString(String("WEB APPS ") + n + "   page " + (page + 1) + "/" + pages, 6, CY0 + 2, 1);
+    tft.setTextColor(WD_GREY, TFT_BLACK);
+    rightText("tap = set target", CY0 + 2, 1);
+    for (int r = 0; r < per; r++) {
+      const int i = page * per + r;
+      if (i >= n) break;
+      const AppHit& a = h[i];
+      const int16_t y = CY0 + 16 + r * 31;
+      const bool is_t = app_tgt.set && app_tgt.ip == a.ip && app_tgt.port == a.port;
+      if (is_t) tft.fillRect(0, y - 2, tft.width(), 30, WD_SURFACE);
+      const uint16_t bg = is_t ? WD_SURFACE : TFT_BLACK;
+      tft.setTextColor(WD_CYAN, bg);
+      tft.drawString(ipStr(a.ip) + ":" + a.port, 6, y, 2);
+      tft.setTextColor(a.code >= 400 ? WD_AMBER : WD_BONE, bg);
+      T().setTextDatum(TR_DATUM);
+      tft.drawString(String(a.tls ? "TLS " : "") + a.code, tft.width() - 6, y + 1, 2);
+      T().setTextDatum(TL_DATUM);
+      tft.setTextColor(WD_GREY, bg);
+      clip(String(a.title[0] ? a.title : "-") + (a.server[0] ? String("  | ") + a.server : String("")),
+           6, y + 16, 228, 1);
+    }
+  }
+}
+
+void SharkLab::webAppFinder() {
+  if (!onLan()) { needLan("WEB APP FINDER"); return; }
+  AppHit* h = (AppHit*)calloc(HIT_MAX, sizeof(AppHit));
+  uint32_t* hosts = (uint32_t*)calloc(ND_MAX, sizeof(uint32_t));
+  if (!h || !hosts) { free(h); free(hosts); return; }
+  int n = 0, page = 0;
+  bool have = false;
+  frame("WEB APP FINDER", false, "SCAN", "NEXT");
+  msg("READY", "finds web apps + APIs on", "this WiFi. Test only what you own", WD_DIM);
+  while (true) {
+    const int c = control();
+    if (c == 0) break;
+    if (c == 2 && have) { page = (page + 1) % max(1, (n + 6) / 7); hitsDraw(h, n, page); }
+    if (c == 3 && have) {
+      const int r = (g_ty - (CY0 + 14)) / 31;
+      const int i = page * 7 + r;
+      if (r >= 0 && r < 7 && i < n) {
+        app_tgt = {h[i].ip, h[i].port, h[i].tls, true};
+        hitsDraw(h, n, page);
+      }
+    }
+    if (c != 1) { delay(20); continue; }
+    if (!onLan()) { msg("WIFI LOST", "join again and rescan", "", WD_RED); continue; }
+    frame("WEB APP FINDER", true, "SCAN", "NEXT");
+    msg("SWEEP...", "finding live hosts (ARP)", "", WD_CYAN);
+    const int nh = liveHosts(hosts, ND_MAX);
+    n = 0; page = 0;
+    bool aborted = false;
+    for (int k = 0; k < nh && n < HIT_MAX && !aborted; k++) {
+      char l2[40];
+      snprintf(l2, sizeof(l2), "host %d/%d  %s", k + 1, nh, ipStr(hosts[k]).c_str());
+      char l3[24];
+      snprintf(l3, sizeof(l3), "%d apps found", n);
+      msg("PORTS...", l2, l3, WD_CYAN);
+      for (uint16_t p : WEB_PORTS) {
+        if (backTap()) { aborted = true; break; }
+        if (!tcpOpen(hosts[k], p, 300)) continue;
+        AppHit& a = h[n];
+        memset(&a, 0, sizeof(a));
+        a.ip = hosts[k]; a.port = p; a.tls = tlsPort(p);
+        HttpRes r;
+        if (!httpGet(a.ip, p, a.tls, "/", r, 2048, 2500) && !a.tls) {
+          HttpRes r2;                                  // maybe HTTPS on an odd port
+          if (httpGet(a.ip, p, true, "/", r2, 2048, 2500)) { r = r2; a.tls = true; }
+        }
+        a.code = r.code;
+        strlcpy(a.server, hval(r.hdr, "server").c_str(), sizeof(a.server));
+        strlcpy(a.title, htmlTitle(r.body).c_str(), sizeof(a.title));
+        if (++n >= HIT_MAX) break;
+      }
+    }
+    #ifdef HAS_SD
+      String p = sdName("webapps", "csv");
+      if (p.length()) {
+        File f = SD.open(p, FILE_WRITE);
+        if (f) {
+          f.println("ip,port,tls,code,server,title");
+          for (int i = 0; i < n; i++)
+            f.printf("%s,%u,%d,%d,\"%s\",\"%s\"\n", ipStr(h[i].ip).c_str(), h[i].port, h[i].tls,
+                     h[i].code, h[i].server, h[i].title);
+          f.close();
+        }
+      }
+    #endif
+    have = true;
+    frame("WEB APP FINDER", false, "SCAN", "NEXT");
+    if (n) hitsDraw(h, n, page);
+    else msg("NO WEB APPS", "no open web ports found", aborted ? "scan stopped" : "", WD_AMBER);
+  }
+  free(h); free(hosts);
+}
+
+// --- API Exposure Scan --------------------------------------------------------
+namespace {
+  // sev: 2 = secret leak, 1 = should not be public, 0 = info
+  struct ApiPath { const char* path; uint8_t sev; const char* must; const char* what; };
+  const ApiPath API_PATHS[] = {
+    {"/.env", 2, "=", "env file (secrets)"},
+    {"/.git/HEAD", 2, "ref:", "git repo exposed"},
+    {"/actuator/env", 2, "propert", "Spring env (secrets)"},
+    {"/phpinfo.php", 2, "php version", "phpinfo page"},
+    {"/config.json", 2, "{", "config file"},
+    {"/backup.zip", 2, "", "backup archive"},
+    {"/.DS_Store", 1, "bud1", "Mac folder index"},
+    {"/server-status", 1, "server status", "Apache status"},
+    {"/actuator/health", 1, "status", "Spring actuator"},
+    {"/metrics", 1, "# help", "metrics endpoint"},
+    {"/swagger.json", 1, "swagger", "API docs (Swagger)"},
+    {"/openapi.json", 1, "openapi", "API docs (OpenAPI)"},
+    {"/v2/api-docs", 1, "swagger", "API docs (v2)"},
+    {"/graphql", 1, "graphql", "GraphQL endpoint"},
+    {"/admin", 1, "", "admin page"},
+    {"/robots.txt", 0, "user-agent", "robots.txt"},
+  };
+  const uint8_t API_N = sizeof(API_PATHS) / sizeof(API_PATHS[0]);
+
+  struct ApiHit { uint8_t idx; int16_t code; int8_t state; };
+}
+
+void SharkLab::apiExposure() {
+  if (!onLan()) { needLan("API EXPOSURE SCAN"); return; }
+  TFT_eSPI& tft = T();
+  ApiHit hits[API_N];
+  int n = 0;
+  bool have = false;
+  frame("API EXPOSURE SCAN", false, "SCAN", "CLEAR");
+  tgtLine(appTarget());
+  msg("READY", "looks for leaked files + APIs", "set a target in Web App Finder", WD_DIM);
+  tgtLine(appTarget());
+
+  auto draw = [&]() {
+    clearBody();
+    tgtLine(appTarget());
+    int fails = 0, warns = 0;
+    for (int i = 0; i < n; i++) { if (hits[i].state == 2) fails++; if (hits[i].state == 1) warns++; }
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(fails ? WD_RED : warns ? WD_AMBER : WD_CYAN, TFT_BLACK);
+    tft.drawString(fails ? "SECRETS EXPOSED" : warns ? "OPEN ENDPOINTS" : "NOTHING EXPOSED", tft.width() / 2, CY0 + 26, 2);
+    tft.setTextDatum(TL_DATUM);
+    for (int i = 0; i < n && i < 9; i++) {
+      const ApiHit& a = hits[i];
+      const int16_t y = CY0 + 42 + i * 21;
+      const uint16_t col = a.state == 2 ? WD_RED : a.state == 1 ? WD_AMBER : WD_CYAN;
+      tft.fillRect(6, y + 2, 26, 11, col);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextColor(TFT_BLACK, col);
+      tft.drawString(String(a.code), 19, y + 8, 1);
+      tft.setTextDatum(TL_DATUM);
+      tft.setTextColor(WD_BONE, TFT_BLACK);
+      clip(API_PATHS[a.idx].path, 38, y, 100, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      clip(API_PATHS[a.idx].what, 140, y + 3, 96, 1);
+    }
+    if (!n) msg("NOTHING EXPOSED", "none of the 16 paths answered", "with real content", WD_CYAN);
+  };
+
+  while (true) {
+    const int c = control();
+    if (c == 0) return;
+    if (c == 2) { n = 0; have = false; frame("API EXPOSURE SCAN", false, "SCAN", "CLEAR"); msg("CLEARED", "", "", WD_AMBER); tgtLine(appTarget()); }
+    if (c != 1) { delay(20); continue; }
+    if (!onLan()) { msg("WIFI LOST", "join again", "", WD_RED); continue; }
+    const AppTarget t = appTarget();
+    frame("API EXPOSURE SCAN", true, "SCAN", "CLEAR");
+    tgtLine(t);
+    // Catch-all check: many web apps answer 200 to every path. Remember what a
+    // made-up path returns so those answers are not counted as findings.
+    msg("BASELINE...", "random path", "", WD_CYAN);
+    tgtLine(t);
+    char rnd[32];
+    snprintf(rnd, sizeof(rnd), "/shark-%08lx", (unsigned long)esp_random());
+    HttpRes base;
+    if (!httpGet(t.ip, t.port, t.tls, rnd, base, 2048)) {
+      frame("API EXPOSURE SCAN", false, "SCAN", "CLEAR");
+      msg("NO ANSWER", tgtStr(t).c_str(), "is a web app running there?", WD_RED);
+      tgtLine(t);
+      continue;
+    }
+    const bool catch_all = base.code == 200;
+    n = 0;
+    for (uint8_t i = 0; i < API_N; i++) {
+      if (backTap()) break;
+      char l2[40];
+      snprintf(l2, sizeof(l2), "%d/%d  %s", i + 1, API_N, API_PATHS[i].path);
+      msg("CHECKING...", l2, "", WD_CYAN);
+      tgtLine(t);
+      HttpRes r;
+      if (!httpGet(t.ip, t.port, t.tls, API_PATHS[i].path, r, 1024)) continue;
+      String low = r.body; low.toLowerCase();
+      const bool content_ok = !API_PATHS[i].must[0] || low.indexOf(API_PATHS[i].must) >= 0;
+      bool real = false;
+      if (r.code == 200) {
+        real = content_ok;
+        if (catch_all && real && !API_PATHS[i].must[0])            // no content test:
+          real = abs((int)r.body.length() - (int)base.body.length()) > 64;   // must differ
+        if (catch_all && real && API_PATHS[i].must[0] && low.indexOf("<html") >= 0 &&
+            strcmp(API_PATHS[i].must, "graphql") && strcmp(API_PATHS[i].must, "php version") &&
+            strcmp(API_PATHS[i].must, "server status"))
+          real = false;                                            // SPA page, not the file
+      } else if (r.code == 401 || r.code == 403) {
+        real = API_PATHS[i].sev > 0;                               // exists but locked
+      } else if ((r.code == 400 || r.code == 405) && !strcmp(API_PATHS[i].path, "/graphql")) {
+        real = true;                                               // GraphQL wants POST
+      }
+      if (!real) continue;
+      ApiHit& a = hits[n++];
+      a.idx = i; a.code = r.code;
+      a.state = (r.code == 401 || r.code == 403) ? 0 : API_PATHS[i].sev;
+    }
+    #ifdef HAS_SD
+      String p = sdName("apiscan", "txt");
+      if (p.length()) {
+        File f = SD.open(p, FILE_WRITE);
+        if (f) {
+          f.printf("target=%s catch_all=%d\n", tgtStr(t).c_str(), catch_all);
+          for (int i = 0; i < n; i++) f.printf("%d %s %s sev=%d\n", hits[i].code, API_PATHS[hits[i].idx].path,
+                                               API_PATHS[hits[i].idx].what, hits[i].state);
+          f.close();
+        }
+      }
+    #endif
+    have = true;
+    frame("API EXPOSURE SCAN", false, "SCAN", "CLEAR");
+    draw();
+  }
+}
+
+// --- Security Headers ---------------------------------------------------------
+void SharkLab::headerAudit() {
+  if (!onLan()) { needLan("SECURITY HEADERS"); return; }
+  CheckRow rows[8];
+  int n = 0;
+  frame("SECURITY HEADERS", false, "CHECK", "CLEAR");
+  msg("READY", "grades the target's HTTP", "security headers + cookies", WD_DIM);
+  tgtLine(appTarget());
+  while (true) {
+    const int c = control();
+    if (c == 0) return;
+    if (c == 2) { n = 0; frame("SECURITY HEADERS", false, "CHECK", "CLEAR"); msg("CLEARED", "", "", WD_AMBER); tgtLine(appTarget()); }
+    if (c != 1) { delay(20); continue; }
+    if (!onLan()) { msg("WIFI LOST", "join again", "", WD_RED); continue; }
+    const AppTarget t = appTarget();
+    frame("SECURITY HEADERS", true, "CHECK", "CLEAR");
+    msg("FETCHING...", tgtStr(t).c_str(), "", WD_CYAN);
+    tgtLine(t);
+    HttpRes r;
+    if (!httpGet(t.ip, t.port, t.tls, "/", r, 256)) {
+      frame("SECURITY HEADERS", false, "CHECK", "CLEAR");
+      msg("NO ANSWER", tgtStr(t).c_str(), "is a web app running there?", WD_RED);
+      tgtLine(t);
+      continue;
+    }
+    n = 0;
+    auto row = [&](const char* name, int8_t st, const String& d) {
+      CheckRow& x = rows[n++]; x.name = name; x.state = st; strlcpy(x.detail, d.c_str(), sizeof(x.detail));
+    };
+    // Encrypted transport, and HSTS to keep it that way.
+    if (!t.tls) row("HTTPS", 1, "plain HTTP: logins sent in clear");
+    else {
+      const String hs = hval(r.hdr, "strict-transport-security");
+      row("HTTPS + HSTS", hs.length() ? 0 : 1, hs.length() ? hs : String("HTTPS without HSTS"));
+    }
+    const String csp = hval(r.hdr, "content-security-policy");
+    row("Content-Security-Policy", csp.length() ? 0 : 1, csp.length() ? csp : String("missing: XSS has no backstop"));
+    const String xfo = hval(r.hdr, "x-frame-options");
+    const bool fa = csp.indexOf("frame-ancestors") >= 0;
+    row("Clickjacking guard", (xfo.length() || fa) ? 0 : 1,
+        xfo.length() ? String("X-Frame-Options: ") + xfo : fa ? String("CSP frame-ancestors") : String("page can be framed"));
+    const String xcto = hval(r.hdr, "x-content-type-options");
+    row("X-Content-Type-Options", xcto.indexOf("nosniff") >= 0 ? 0 : 1, xcto.length() ? xcto : String("missing nosniff"));
+    const String server = hval(r.hdr, "server");
+    bool ver = false;
+    for (char ch : server) if (isdigit((unsigned char)ch)) { ver = true; break; }
+    const String pw = hval(r.hdr, "x-powered-by");
+    row("Version leak", (ver || pw.length()) ? 1 : 0,
+        pw.length() ? String("X-Powered-By: ") + pw : server.length() ? String("Server: ") + server : String("no version shown"));
+    // Cookies: every Set-Cookie line.
+    int ck = 0, no_http = 0, no_sec = 0;
+    String h = String("\n") + r.hdr;
+    for (int i = h.indexOf("\nset-cookie:"); i >= 0; i = h.indexOf("\nset-cookie:", i + 1)) {
+      int e = h.indexOf('\n', i + 1);
+      String line = h.substring(i, e < 0 ? h.length() : e);
+      ck++;
+      if (line.indexOf("httponly") < 0) no_http++;
+      if (t.tls && line.indexOf("secure") < 0) no_sec++;
+    }
+    if (!ck) row("Cookies", -1, "no cookies set on /");
+    else {
+      char d[40];
+      snprintf(d, sizeof(d), "%d cookies, %d no HttpOnly, %d no Secure", ck, no_http, no_sec);
+      row("Cookie flags", (no_http || no_sec) ? 1 : 0, d);
+    }
+    const String cors = hval(r.hdr, "access-control-allow-origin");
+    if (cors.length()) row("CORS", cors == "*" ? 1 : 0, String("allow-origin: ") + cors);
+    saveRows("headers", t, rows, n);
+    frame("SECURITY HEADERS", false, "CHECK", "CLEAR");
+    tgtLine(t);
+    drawRows("HEADERS GOOD", rows, n, CY0 + 14);
+  }
+}
+
+// --- Exposed Services ---------------------------------------------------------
+namespace {
+  struct SvcPort { uint16_t port; const char* name; };
+  const SvcPort SVC_PORTS[] = {
+    {5555, "ADB"}, {6379, "Redis"}, {1883, "MQTT"}, {2375, "Docker API"}, {9200, "Elastic"},
+    {11211, "memcached"}, {27017, "MongoDB"}, {23, "Telnet"}, {21, "FTP"}, {5900, "VNC"},
+    {3306, "MySQL"}, {554, "RTSP"},
+  };
+  const uint8_t SVC_N = sizeof(SVC_PORTS) / sizeof(SVC_PORTS[0]);
+
+  struct SvcHit { uint32_t ip; uint8_t svc; int8_t state; char detail[28]; };
+  const uint8_t SVC_MAX = 30;
+
+  // Sends a probe, returns up to max bytes of reply (empty on silence).
+  String probe(uint32_t ip, uint16_t port, const uint8_t* q, size_t qn, size_t max = 96, uint32_t ms = 1500) {
+    WiFiClient c;
+    if (!c.connect(IPAddress(ip), port, 800)) return "";
+    if (qn) c.write(q, qn);
+    String out;
+    const uint32_t t0 = millis();
+    while (millis() - t0 < ms && out.length() < max) {
+      while (c.available() && out.length() < max) out += (char)c.read();
+      if (out.length() && !c.available()) { delay(30); if (!c.available()) break; }
+      delay(5);
+    }
+    c.stop();
+    return out;
+  }
+
+  // Read-only check of one open service. state: 2 = open to anyone, 1 = risky,
+  // 0 = asks for auth.
+  void judge(SvcHit& s) {
+    const uint16_t port = SVC_PORTS[s.svc].port;
+    String r;
+    switch (port) {
+      case 5555: s.state = 2; strlcpy(s.detail, "Android debug open: full control", sizeof(s.detail)); return;
+      case 6379: {
+        r = probe(s.ip, port, (const uint8_t*)"PING\r\n", 6);
+        if (r.startsWith("+PONG")) { s.state = 2; strlcpy(s.detail, "no password (PING ok)", sizeof(s.detail)); }
+        else { s.state = r.indexOf("NOAUTH") >= 0 ? 0 : 1; strlcpy(s.detail, r.length() ? "needs auth" : "open port", sizeof(s.detail)); }
+        return;
+      }
+      case 1883: {
+        const uint8_t conn[] = {0x10, 0x14, 0x00, 0x04, 'M', 'Q', 'T', 'T', 0x04, 0x02, 0x00, 0x3C,
+                                0x00, 0x08, 'm', '5', 's', 'h', 'a', 'r', 'k', 'x'};
+        r = probe(s.ip, port, conn, sizeof(conn), 8);
+        if (r.length() >= 4 && (uint8_t)r[0] == 0x20 && r[3] == 0) { s.state = 2; strlcpy(s.detail, "broker accepts anyone", sizeof(s.detail)); }
+        else { s.state = 0; strlcpy(s.detail, "login required", sizeof(s.detail)); }
+        return;
+      }
+      case 2375: case 9200: {
+        HttpRes h;
+        httpGet(s.ip, port, false, port == 2375 ? "/version" : "/", h, 512, 2000);
+        String low = h.body; low.toLowerCase();
+        const bool open = h.code == 200 && low.indexOf(port == 2375 ? "apiversion" : "cluster_name") >= 0;
+        s.state = open ? 2 : (h.code == 401 ? 0 : 1);
+        strlcpy(s.detail, open ? (port == 2375 ? "Docker API: run any container" : "database readable by anyone")
+                               : h.code == 401 ? "needs auth" : "open port", sizeof(s.detail));
+        return;
+      }
+      case 11211: {
+        r = probe(s.ip, port, (const uint8_t*)"stats\r\n", 7);
+        s.state = r.startsWith("STAT") ? 2 : 1;
+        strlcpy(s.detail, s.state == 2 ? "cache readable by anyone" : "open port", sizeof(s.detail));
+        return;
+      }
+      case 23: s.state = 1; strlcpy(s.detail, "Telnet: passwords in clear", sizeof(s.detail)); return;
+      case 21: {
+        r = probe(s.ip, port, nullptr, 0, 40);
+        r.replace("\r", ""); r.replace("\n", " ");
+        s.state = 1; strlcpy(s.detail, r.length() ? r.c_str() : "FTP: clear-text login", sizeof(s.detail));
+        return;
+      }
+      case 5900: {
+        r = probe(s.ip, port, nullptr, 0, 12);
+        s.state = 1; strlcpy(s.detail, r.startsWith("RFB") ? "VNC screen sharing" : "open port", sizeof(s.detail));
+        return;
+      }
+      default: s.state = 1; strlcpy(s.detail, "reachable from this WiFi", sizeof(s.detail)); return;
+    }
+  }
+
+  void svcDraw(SvcHit* h, int n, int page) {
+    TFT_eSPI& tft = T();
+    clearBody();
+    int open = 0;
+    for (int i = 0; i < n; i++) if (h[i].state == 2) open++;
+    const int per = 7, pages = n ? (n + per - 1) / per : 1;
+    tft.setTextColor(open ? WD_RED : WD_BONE, TFT_BLACK);
+    tft.drawString(String(n) + " services, " + open + " wide open   " + (page + 1) + "/" + pages, 6, CY0 + 2, 1);
+    for (int r = 0; r < per; r++) {
+      const int i = page * per + r;
+      if (i >= n) break;
+      const SvcHit& s = h[i];
+      const int16_t y = CY0 + 16 + r * 31;
+      const uint16_t col = s.state == 2 ? WD_RED : s.state == 1 ? WD_AMBER : WD_CYAN;
+      tft.fillRect(6, y + 3, 4, 24, col);
+      tft.setTextColor(WD_BONE, TFT_BLACK);
+      tft.drawString(ipStr(s.ip) + ":" + SVC_PORTS[s.svc].port, 14, y, 2);
+      tft.setTextColor(col, TFT_BLACK);
+      rightText(SVC_PORTS[s.svc].name, y + 1, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      clip(s.detail, 14, y + 16, 220, 1);
+    }
+  }
+}
+
+void SharkLab::exposedServices() {
+  if (!onLan()) { needLan("EXPOSED SERVICES"); return; }
+  SvcHit* h = (SvcHit*)calloc(SVC_MAX, sizeof(SvcHit));
+  uint32_t* hosts = (uint32_t*)calloc(ND_MAX, sizeof(uint32_t));
+  if (!h || !hosts) { free(h); free(hosts); return; }
+  int n = 0, page = 0;
+  bool have = false;
+  frame("EXPOSED SERVICES", false, "SCAN", "NEXT");
+  msg("READY", "ADB, Redis, MQTT, Docker...", "open to anyone on this WiFi?", WD_DIM);
+  while (true) {
+    const int c = control();
+    if (c == 0) break;
+    if (c == 2 && have) { page = (page + 1) % max(1, (n + 6) / 7); svcDraw(h, n, page); }
+    if (c != 1) { delay(20); continue; }
+    if (!onLan()) { msg("WIFI LOST", "join again and rescan", "", WD_RED); continue; }
+    frame("EXPOSED SERVICES", true, "SCAN", "NEXT");
+    msg("SWEEP...", "finding live hosts (ARP)", "", WD_CYAN);
+    const int nh = liveHosts(hosts, ND_MAX);
+    n = 0; page = 0;
+    bool aborted = false;
+    for (int k = 0; k < nh && n < SVC_MAX && !aborted; k++) {
+      char l2[40], l3[24];
+      snprintf(l2, sizeof(l2), "host %d/%d  %s", k + 1, nh, ipStr(hosts[k]).c_str());
+      snprintf(l3, sizeof(l3), "%d services found", n);
+      msg("PORTS...", l2, l3, WD_CYAN);
+      for (uint8_t s = 0; s < SVC_N && n < SVC_MAX; s++) {
+        if (backTap()) { aborted = true; break; }
+        if (!tcpOpen(hosts[k], SVC_PORTS[s].port, 300)) continue;
+        SvcHit& x = h[n++];
+        memset(&x, 0, sizeof(x));
+        x.ip = hosts[k]; x.svc = s;
+        judge(x);
+      }
+    }
+    // Worst first.
+    for (int a = 0; a < n; a++)
+      for (int b = a + 1; b < n; b++)
+        if (h[b].state > h[a].state) { SvcHit t = h[a]; h[a] = h[b]; h[b] = t; }
+    #ifdef HAS_SD
+      String p = sdName("services", "csv");
+      if (p.length()) {
+        File f = SD.open(p, FILE_WRITE);
+        if (f) {
+          f.println("ip,port,service,state,detail");
+          for (int i = 0; i < n; i++)
+            f.printf("%s,%u,%s,%d,\"%s\"\n", ipStr(h[i].ip).c_str(), SVC_PORTS[h[i].svc].port,
+                     SVC_PORTS[h[i].svc].name, h[i].state, h[i].detail);
+          f.close();
+        }
+      }
+    #endif
+    have = true;
+    frame("EXPOSED SERVICES", false, "SCAN", "NEXT");
+    if (n) svcDraw(h, n, page);
+    else msg("ALL CLOSED", "none of the 12 risky ports", aborted ? "scan stopped" : "are open on this WiFi", WD_CYAN);
+  }
+  free(h); free(hosts);
+}
+
+// --- TLS Inspector ------------------------------------------------------------
+void SharkLab::tlsInspect() {
+  if (!onLan()) { needLan("TLS INSPECTOR"); return; }
+  CheckRow rows[8];
+  int n = 0;
+  frame("TLS INSPECTOR", false, "CHECK", "CLEAR");
+  msg("READY", "reads the target's HTTPS", "certificate (port 443 if HTTP)", WD_DIM);
+  tgtLine(appTarget());
+  while (true) {
+    const int c = control();
+    if (c == 0) return;
+    if (c == 2) { n = 0; frame("TLS INSPECTOR", false, "CHECK", "CLEAR"); msg("CLEARED", "", "", WD_AMBER); tgtLine(appTarget()); }
+    if (c != 1) { delay(20); continue; }
+    if (!onLan()) { msg("WIFI LOST", "join again", "", WD_RED); continue; }
+    AppTarget t = appTarget();
+    if (!t.tls) { t.port = 443; t.tls = true; }
+    frame("TLS INSPECTOR", true, "CHECK", "CLEAR");
+    msg("HANDSHAKE...", tgtStr(t).c_str(), "", WD_CYAN);
+    tgtLine(t);
+    WiFiClientSecure cl;
+    cl.setInsecure();
+    cl.setHandshakeTimeout(6);
+    if (!cl.connect(IPAddress(t.ip), t.port, 6000)) {
+      frame("TLS INSPECTOR", false, "CHECK", "CLEAR");
+      msg("NO TLS", tgtStr(t).c_str(), "no HTTPS on that port", WD_AMBER);
+      tgtLine(t);
+      continue;
+    }
+    const mbedtls_x509_crt* crt = cl.getPeerCertificate();
+    n = 0;
+    auto row = [&](const char* name, int8_t st, const String& d) {
+      CheckRow& x = rows[n++]; x.name = name; x.state = st; strlcpy(x.detail, d.c_str(), sizeof(x.detail));
+    };
+    if (!crt) row("Certificate", 2, "server sent no certificate");
+    else {
+      char buf[96];
+      mbedtls_x509_dn_gets(buf, sizeof(buf), &crt->subject);
+      row("Issued to", -1, buf);
+      mbedtls_x509_dn_gets(buf, sizeof(buf), &crt->issuer);
+      const bool self = crt->subject_raw.len == crt->issuer_raw.len &&
+                        !memcmp(crt->subject_raw.p, crt->issuer_raw.p, crt->subject_raw.len);
+      row("Issued by", self ? 1 : 0, self ? String("SELF-SIGNED: ") + buf : String(buf));
+      snprintf(buf, sizeof(buf), "%04d-%02d-%02d to %04d-%02d-%02d",
+               crt->valid_from.year, crt->valid_from.mon, crt->valid_from.day,
+               crt->valid_to.year, crt->valid_to.mon, crt->valid_to.day);
+      // Only judge expiry when the clock has been set (NTP or GPS).
+      time_t now = time(nullptr);
+      struct tm tmv;
+      gmtime_r(&now, &tmv);
+      int8_t st = -1;
+      if (tmv.tm_year + 1900 >= 2025) {
+        const int today = (tmv.tm_year + 1900) * 10000 + (tmv.tm_mon + 1) * 100 + tmv.tm_mday;
+        const int to = crt->valid_to.year * 10000 + crt->valid_to.mon * 100 + crt->valid_to.day;
+        const int from = crt->valid_from.year * 10000 + crt->valid_from.mon * 100 + crt->valid_from.day;
+        st = (today > to || today < from) ? 2 : (to - today < 100) ? 1 : 0;   // < ~1 month left
+      }
+      row(st == 2 ? "EXPIRED / not yet valid" : "Valid", st, buf);
+      const size_t bits = mbedtls_pk_get_bitlen(&crt->pk);
+      const bool rsa = mbedtls_pk_get_type(&crt->pk) == MBEDTLS_PK_RSA;
+      snprintf(buf, sizeof(buf), "%s %u bit", rsa ? "RSA" : "EC", (unsigned)bits);
+      row("Key", (rsa && bits < 2048) ? 2 : 0, buf);
+      const mbedtls_md_type_t md = crt->MBEDTLS_PRIVATE(sig_md);
+      const mbedtls_md_info_t* mi = mbedtls_md_info_from_type(md);
+      const bool weak = md == MBEDTLS_MD_SHA1 || md == MBEDTLS_MD_MD5;
+      row("Signature hash", weak ? 2 : 0,
+          String(mi ? mbedtls_md_get_name(mi) : "unknown") + (weak ? " (broken)" : ""));
+    }
+    cl.stop();
+    saveRows("tls", t, rows, n);
+    frame("TLS INSPECTOR", false, "CHECK", "CLEAR");
+    tgtLine(t);
+    drawRows("CERT LOOKS GOOD", rows, n, CY0 + 14);
+  }
+}
+
+// --- LAN Camera Finder --------------------------------------------------------
+// IP cameras / NVRs on the joined LAN: ONVIF WS-Discovery, RTSP ports and web
+// signatures. RTSP DESCRIBE without a password shows whether the video stream
+// is open to anyone (read-only: no login is tried).
+namespace {
+  struct CamHit { uint32_t ip; uint16_t rtsp; uint16_t web; bool onvif; int8_t state; char brand[14]; char name[26]; };
+  const uint8_t CAM_MAX = 24;
+
+  const char* camBrand(const String& s0) {
+    String s = s0; s.toLowerCase();
+    if (s.indexOf("hikvision") >= 0 || s.indexOf("app-webs") >= 0 || s.indexOf("dnvrs-webs") >= 0) return "HIKVISION";
+    if (s.indexOf("dahua") >= 0) return "DAHUA";
+    if (s.indexOf("reolink") >= 0) return "REOLINK";
+    if (s.indexOf("amcrest") >= 0) return "AMCREST";
+    if (s.indexOf("axis") >= 0) return "AXIS";
+    if (s.indexOf("foscam") >= 0 || s.indexOf("netwave") >= 0) return "FOSCAM";
+    if (s.indexOf("uc-httpd") >= 0 || s.indexOf("h264dvr") >= 0 || s.indexOf("xmeye") >= 0) return "XMEYE";
+    if (s.indexOf("hipcam") >= 0) return "HIPCAM";
+    if (s.indexOf("tapo") >= 0) return "TAPO";
+    if (s.indexOf("unifi") >= 0 || s.indexOf("ubnt") >= 0) return "UNIFI";
+    if (s.indexOf("ezviz") >= 0) return "EZVIZ";
+    if (s.indexOf("ip camera") >= 0 || s.indexOf("ipcam") >= 0 || s.indexOf("webcam") >= 0 ||
+        s.indexOf("nvr") >= 0 || s.indexOf("dvr") >= 0 || s.indexOf("netcam") >= 0 ||
+        s.indexOf("onvif") >= 0 || s.indexOf("rtsp") >= 0) return "CAMERA";
+    return "";
+  }
+
+  CamHit* camAdd(CamHit* c, int& n, uint32_t ip) {
+    for (int i = 0; i < n; i++) if (c[i].ip == ip) return &c[i];
+    if (n >= CAM_MAX) return nullptr;
+    CamHit* h = &c[n++];
+    memset(h, 0, sizeof(*h));
+    h->ip = ip; h->state = -1;
+    return h;
+  }
+
+  // Text after "<prefix>" up to the next space or '<' (URL-decoded %20).
+  String scope(const String& x, const char* prefix) {
+    int a = x.indexOf(prefix);
+    if (a < 0) return "";
+    a += strlen(prefix);
+    int b = a;
+    while (b < (int)x.length() && x[b] != ' ' && x[b] != '<') b++;
+    String v = x.substring(a, b);
+    v.replace("%20", " ");
+    return v;
+  }
+
+  void onvifProbe(CamHit* c, int& n) {
+    WiFiUDP u;
+    if (!u.begin(37020)) return;
+    char msg[700];
+    snprintf(msg, sizeof(msg),
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+      "<e:Envelope xmlns:e=\"http://www.w3.org/2003/05/soap-envelope\" "
+      "xmlns:w=\"http://schemas.xmlsoap.org/ws/2004/08/addressing\" "
+      "xmlns:d=\"http://schemas.xmlsoap.org/ws/2005/04/discovery\" "
+      "xmlns:dn=\"http://www.onvif.org/ver10/network/wsdl\"><e:Header>"
+      "<w:MessageID>uuid:%08lx-5a7c-4b1e-9d2f-%08lx0000</w:MessageID>"
+      "<w:To e:mustUnderstand=\"true\">urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To>"
+      "<w:Action e:mustUnderstand=\"true\">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action>"
+      "</e:Header><e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body></e:Envelope>",
+      (unsigned long)esp_random(), (unsigned long)esp_random());
+    char* buf = (char*)malloc(2049);
+    if (!buf) { u.stop(); return; }
+    const uint32_t t0 = millis();
+    uint8_t sent = 0;
+    while (millis() - t0 < 3000) {
+      if (sent < 2 && millis() - t0 >= sent * 1200u) {
+        u.beginPacket(IPAddress(239, 255, 255, 250), 3702);
+        u.write((const uint8_t*)msg, strlen(msg));
+        u.endPacket();
+        sent++;
+      }
+      if (u.parsePacket() > 0) {
+        int len = u.read((uint8_t*)buf, 2048);
+        buf[len > 0 ? len : 0] = 0;
+        String x(buf);
+        CamHit* h = camAdd(c, n, (uint32_t)u.remoteIP());
+        if (h) {
+          h->onvif = true;
+          String nm = scope(x, "onvif://www.onvif.org/name/");
+          String hw = scope(x, "onvif://www.onvif.org/hardware/");
+          if (nm.length() && !h->name[0]) strlcpy(h->name, nm.c_str(), sizeof(h->name));
+          else if (hw.length() && !h->name[0]) strlcpy(h->name, hw.c_str(), sizeof(h->name));
+          const char* b = camBrand(nm + " " + hw + " " + scope(x, "onvif://www.onvif.org/MAC/"));
+          if (b[0] && !h->brand[0]) strlcpy(h->brand, b, sizeof(h->brand));
+        }
+      }
+      delay(10);
+    }
+    free(buf);
+    u.stop();
+  }
+
+  // RTSP DESCRIBE on "/" with no credentials: 200 = stream open, 401 = locked.
+  int rtspCheck(uint32_t ip, uint16_t port, String& server) {
+    WiFiClient cl;
+    if (!cl.connect(IPAddress(ip), port, 800)) return -1;
+    cl.print(String("DESCRIBE rtsp://") + ipStr(ip) + ":" + port + "/ RTSP/1.0\r\nCSeq: 2\r\n"
+             "Accept: application/sdp\r\nUser-Agent: M5Shark\r\n\r\n");
+    int code = -1;
+    const uint32_t t0 = millis();
+    while ((cl.connected() || cl.available()) && millis() - t0 < 2500) {
+      if (!cl.available()) { delay(5); continue; }
+      String line = cl.readStringUntil('\n');
+      if (code < 0 && line.startsWith("RTSP/")) code = line.substring(9, 12).toInt();
+      String low = line; low.toLowerCase();
+      if (low.startsWith("server:")) { server = line.substring(7); server.trim(); }
+      if (line == "\r") break;
+    }
+    cl.stop();
+    return code;
+  }
+
+  void camDraw(CamHit* c, int n, int page) {
+    TFT_eSPI& tft = T();
+    clearBody();
+    int open = 0;
+    for (int i = 0; i < n; i++) if (c[i].state == 2) open++;
+    const int per = 7, pages = n ? (n + per - 1) / per : 1;
+    tft.setTextColor(open ? WD_RED : WD_BONE, TFT_BLACK);
+    tft.drawString(String(n) + " cameras, " + open + " stream open   " + (page + 1) + "/" + pages, 6, CY0 + 2, 1);
+    for (int r = 0; r < per; r++) {
+      const int i = page * per + r;
+      if (i >= n) break;
+      const CamHit& h = c[i];
+      const int16_t y = CY0 + 16 + r * 31;
+      const uint16_t col = h.state == 2 ? WD_RED : h.state == 0 ? WD_CYAN : WD_AMBER;
+      tft.fillRect(6, y + 3, 4, 24, col);
+      tft.setTextColor(WD_BONE, TFT_BLACK);
+      tft.drawString(ipStr(h.ip), 14, y, 2);
+      tft.setTextColor(WD_AMBER, TFT_BLACK);
+      rightText(h.brand[0] ? h.brand : "CAMERA", y + 1, 2);
+      String d = h.state == 2 ? String("RTSP OPEN, no password") :
+                 h.state == 0 ? String("RTSP needs login") :
+                 h.rtsp ? String("RTSP ") + h.rtsp : String("no RTSP");
+      if (h.onvif) d += "  ONVIF";
+      if (h.web) d += String("  web:") + h.web;
+      if (h.name[0]) d = String(h.name) + "  " + d;
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      clip(d, 14, y + 16, 220, 1);
+    }
+  }
+}
+
+void SharkLab::lanCamFinder() {
+  if (!onLan()) { needLan("LAN CAMERA FINDER"); return; }
+  CamHit* c = (CamHit*)calloc(CAM_MAX, sizeof(CamHit));
+  uint32_t* hosts = (uint32_t*)calloc(ND_MAX, sizeof(uint32_t));
+  if (!c || !hosts) { free(c); free(hosts); return; }
+  int n = 0, page = 0;
+  bool have = false;
+  frame("LAN CAMERA FINDER", false, "SCAN", "NEXT");
+  msg("READY", "IP cams + NVRs on this WiFi", "ONVIF, RTSP, web signatures", WD_DIM);
+  while (true) {
+    const int c0 = control();
+    if (c0 == 0) break;
+    if (c0 == 2 && have) { page = (page + 1) % max(1, (n + 6) / 7); camDraw(c, n, page); }
+    if (c0 != 1) { delay(20); continue; }
+    if (!onLan()) { msg("WIFI LOST", "join again and rescan", "", WD_RED); continue; }
+    frame("LAN CAMERA FINDER", true, "SCAN", "NEXT");
+    n = 0; page = 0;
+    msg("ONVIF...", "WS-Discovery probe", "", WD_CYAN);
+    onvifProbe(c, n);
+    msg("SWEEP...", "finding live hosts (ARP)", "", WD_CYAN);
+    const int nh = liveHosts(hosts, ND_MAX);
+    bool aborted = false;
+    const uint16_t RTSP_P[] = {554, 8554};
+    const uint16_t WEB_P[] = {80, 8080, 81, 88};
+    for (int k = 0; k < nh && !aborted; k++) {
+      if (hosts[k] == (uint32_t)WiFi.gatewayIP()) continue;
+      char l2[40], l3[24];
+      snprintf(l2, sizeof(l2), "host %d/%d  %s", k + 1, nh, ipStr(hosts[k]).c_str());
+      snprintf(l3, sizeof(l3), "%d cameras found", n);
+      msg("CHECKING...", l2, l3, WD_CYAN);
+      uint16_t rtsp = 0, web = 0;
+      String sig;
+      for (uint16_t p : RTSP_P) {
+        if (backTap()) { aborted = true; break; }
+        if (tcpOpen(hosts[k], p, 300)) { rtsp = p; break; }
+      }
+      if (aborted) break;
+      for (uint16_t p : WEB_P) {
+        if (backTap()) { aborted = true; break; }
+        if (!tcpOpen(hosts[k], p, 300)) continue;
+        HttpRes r;
+        if (httpGet(hosts[k], p, false, "/", r, 1024, 2000)) {
+          String s = hval(r.hdr, "server") + " " + htmlTitle(r.body) + " " + r.body.substring(0, 600);
+          if (camBrand(s)[0]) { web = p; sig = s; break; }
+        }
+      }
+      CamHit* existing = nullptr;
+      for (int i = 0; i < n; i++) if (c[i].ip == hosts[k]) existing = &c[i];
+      if (!rtsp && !web && !existing) continue;
+      CamHit* h = existing ? existing : camAdd(c, n, hosts[k]);
+      if (!h) break;
+      h->web = web;
+      if (sig.length() && !h->brand[0]) strlcpy(h->brand, camBrand(sig), sizeof(h->brand));
+      if (rtsp) {
+        h->rtsp = rtsp;
+        String srv;
+        const int code = rtspCheck(hosts[k], rtsp, srv);
+        h->state = code == 200 ? 2 : (code == 401 || code == 403) ? 0 : 1;
+        if (srv.length() && !h->brand[0]) strlcpy(h->brand, camBrand(srv)[0] ? camBrand(srv) : "CAMERA", sizeof(h->brand));
+      }
+    }
+    // ONVIF hits that were not in the ARP list still get an RTSP check.
+    for (int i = 0; i < n && !aborted; i++) {
+      if (c[i].rtsp) continue;
+      for (uint16_t p : RTSP_P) if (tcpOpen(c[i].ip, p, 300)) {
+        c[i].rtsp = p;
+        String srv;
+        const int code = rtspCheck(c[i].ip, p, srv);
+        c[i].state = code == 200 ? 2 : (code == 401 || code == 403) ? 0 : 1;
+        break;
+      }
+    }
+    for (int a = 0; a < n; a++)
+      for (int b = a + 1; b < n; b++)
+        if (c[b].state > c[a].state) { CamHit t = c[a]; c[a] = c[b]; c[b] = t; }
+    #ifdef HAS_SD
+      String p = sdName("lancams", "csv");
+      if (p.length()) {
+        File f = SD.open(p, FILE_WRITE);
+        if (f) {
+          f.println("ip,brand,name,rtsp_port,rtsp_state,onvif,web_port");
+          for (int i = 0; i < n; i++)
+            f.printf("%s,%s,\"%s\",%u,%d,%d,%u\n", ipStr(c[i].ip).c_str(), c[i].brand, c[i].name,
+                     c[i].rtsp, c[i].state, c[i].onvif, c[i].web);
+          f.close();
+        }
+      }
+    #endif
+    have = true;
+    frame("LAN CAMERA FINDER", false, "SCAN", "NEXT");
+    if (n) camDraw(c, n, page);
+    else msg("NO CAMERAS", "no ONVIF / RTSP / cam web UI", aborted ? "scan stopped" : "on this WiFi", WD_CYAN);
+  }
+  free(c); free(hosts);
+}
+
+// --- Router / UPnP Audit ------------------------------------------------------
+// Reads the router's UPnP gateway service: external IP and the port forwards
+// that apps on the LAN opened by themselves. Also checks risky admin ports on
+// the gateway. Only Get* SOAP calls are sent: nothing is changed.
+namespace {
+  struct PortMap { uint16_t ext, in; char proto[4]; uint32_t client; char desc[22]; };
+  const uint8_t MAP_MAX = 24;
+
+  String httpRaw(const String& host, uint16_t port, const String& req, size_t cap = 16384, uint32_t ms = 3000) {
+    WiFiClient cl;
+    if (!cl.connect(host.c_str(), port, 1500)) return "";
+    cl.print(req);
+    String out;
+    out.reserve(2048);
+    const uint32_t t0 = millis();
+    while ((cl.connected() || cl.available()) && millis() - t0 < ms && out.length() < cap) {
+      while (cl.available() && out.length() < cap) out += (char)cl.read();
+      delay(5);
+    }
+    cl.stop();
+    return out;
+  }
+
+  struct Igd { String host; uint16_t port = 0; String ctrl; String svc; };
+
+  bool findIgd(Igd& g) {
+    WiFiUDP u;
+    if (!u.begin(1902)) return false;
+    const char* ms = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
+                     "MX: 2\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:1\r\n\r\n";
+    String loc;
+    char buf[640];
+    const uint32_t t0 = millis();
+    uint8_t sent = 0;
+    while (millis() - t0 < 3000 && !loc.length()) {
+      if (sent < 2 && millis() - t0 >= sent * 1000u) {
+        u.beginPacket(IPAddress(239, 255, 255, 250), 1900);
+        u.write((const uint8_t*)ms, strlen(ms));
+        u.endPacket();
+        sent++;
+      }
+      if (u.parsePacket() > 0) {
+        int n = u.read((uint8_t*)buf, sizeof(buf) - 1);
+        buf[n > 0 ? n : 0] = 0;
+        loc = header(String(buf), "\nlocation:");
+      }
+      delay(10);
+    }
+    u.stop();
+    if (!loc.startsWith("http://")) return false;
+    String rest = loc.substring(7);
+    int slash = rest.indexOf('/');
+    String hp = slash < 0 ? rest : rest.substring(0, slash);
+    String path = slash < 0 ? "/" : rest.substring(slash);
+    int colon = hp.indexOf(':');
+    g.host = colon < 0 ? hp : hp.substring(0, colon);
+    g.port = colon < 0 ? 80 : hp.substring(colon + 1).toInt();
+    String x = httpRaw(g.host, g.port, String("GET ") + path + " HTTP/1.0\r\nHost: " + hp + "\r\nConnection: close\r\n\r\n");
+    const char* SVC[] = {"urn:schemas-upnp-org:service:WANIPConnection:2",
+                         "urn:schemas-upnp-org:service:WANIPConnection:1",
+                         "urn:schemas-upnp-org:service:WANPPPConnection:1"};
+    for (const char* s : SVC) {
+      int i = x.indexOf(String(">") + s + "<");
+      if (i < 0) continue;
+      String tail = x.substring(i);
+      String ctrl = xmlTag(tail, "controlURL");
+      if (!ctrl.length()) continue;
+      if (ctrl.startsWith("http://")) { int sl = ctrl.indexOf('/', 7); ctrl = sl < 0 ? "/" : ctrl.substring(sl); }
+      if (!ctrl.startsWith("/")) ctrl = "/" + ctrl;
+      g.ctrl = ctrl; g.svc = s;
+      return true;
+    }
+    g.ctrl = "";
+    return true;    // UPnP answers but no WAN service found
+  }
+
+  String soap(const Igd& g, const char* action, const String& args) {
+    String body = String("<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
+                         "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:") + action +
+                  " xmlns:u=\"" + g.svc + "\">" + args + "</u:" + action + "></s:Body></s:Envelope>";
+    String req = String("POST ") + g.ctrl + " HTTP/1.0\r\nHost: " + g.host + ":" + g.port +
+                 "\r\nContent-Type: text/xml; charset=\"utf-8\"\r\nSOAPAction: \"" + g.svc + "#" + action +
+                 "\"\r\nContent-Length: " + body.length() + "\r\nConnection: close\r\n\r\n" + body;
+    String r = httpRaw(g.host, g.port, req, 4096, 2500);
+    return r.startsWith("HTTP/1.1 200") || r.startsWith("HTTP/1.0 200") ? r : String("");
+  }
+
+  void mapsDraw(PortMap* m, int n, int page) {
+    TFT_eSPI& tft = T();
+    clearBody();
+    const int per = 8, pages = n ? (n + per - 1) / per : 1;
+    tft.setTextColor(n ? WD_AMBER : WD_BONE, TFT_BLACK);
+    tft.drawString(String("PORT FORWARDS ") + n + "   page " + (page + 1) + "/" + pages, 6, CY0 + 2, 1);
+    if (!n) { msg("NO FORWARDS", "no app opened router ports", "via UPnP", WD_CYAN); return; }
+    for (int r = 0; r < per; r++) {
+      const int i = page * per + r;
+      if (i >= n) break;
+      const PortMap& p = m[i];
+      const int16_t y = CY0 + 16 + r * 27;
+      tft.setTextColor(WD_RED, TFT_BLACK);
+      tft.drawString(String(p.proto) + " " + p.ext, 6, y, 2);
+      tft.setTextColor(WD_CYAN, TFT_BLACK);
+      rightText(String("-> ") + ipStr(p.client) + ":" + p.in, y + 1, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK);
+      clip(p.desc[0] ? p.desc : "(no name)", 6, y + 15, 228, 1);
+    }
+  }
+}
+
+void SharkLab::routerAudit() {
+  if (!onLan()) { needLan("ROUTER / UPNP AUDIT"); return; }
+  CheckRow rows[8];
+  PortMap* maps = (PortMap*)calloc(MAP_MAX, sizeof(PortMap));
+  if (!maps) return;
+  int n = 0, nm = 0, page = 0;
+  bool have = false, showMaps = false;
+  const AppTarget gwT = {(uint32_t)WiFi.gatewayIP(), 80, false, false};
+  frame("ROUTER / UPNP AUDIT", false, "CHECK", "MAPS");
+  msg("READY", "UPnP port forwards, WAN IP", "+ risky admin ports on router", WD_DIM);
+  while (true) {
+    const int c = control();
+    if (c == 0) break;
+    if ((c == 2 || c == 3) && have) {
+      if (c == 2) { showMaps = !showMaps; page = 0; }
+      else if (showMaps) pageTap(page, (nm + 7) / 8);
+      if (showMaps) mapsDraw(maps, nm, page);
+      else drawRows("ROUTER LOOKS OK", rows, n, CY0);
+      continue;
+    }
+    if (c != 1) { delay(20); continue; }
+    if (!onLan()) { msg("WIFI LOST", "join again", "", WD_RED); continue; }
+    frame("ROUTER / UPNP AUDIT", true, "CHECK", "MAPS");
+    n = 0; nm = 0; showMaps = false;
+    auto row = [&](const char* name, int8_t st, const String& d) {
+      if (n >= 8) return;
+      CheckRow& x = rows[n++]; x.name = name; x.state = st; strlcpy(x.detail, d.c_str(), sizeof(x.detail));
+    };
+    msg("UPNP...", "looking for the gateway service", "", WD_CYAN);
+    Igd g;
+    const bool upnp = findIgd(g);
+    if (!upnp) row("UPnP gateway", 0, "UPnP is off (good)");
+    else if (!g.ctrl.length()) row("UPnP gateway", 1, String("on at ") + g.host + ", no WAN service");
+    else {
+      row("UPnP gateway", 1, "ON: any LAN app can open ports");
+      msg("UPNP...", "reading WAN IP + port forwards", "", WD_CYAN);
+      String r = soap(g, "GetExternalIPAddress", "");
+      String ext = xmlTag(r, "NewExternalIPAddress");
+      bool cgnat = false;
+      if (ext.length()) {
+        IPAddress e; e.fromString(ext);
+        cgnat = e[0] == 10 || (e[0] == 100 && (e[1] & 0xC0) == 64) || (e[0] == 192 && e[1] == 168) ||
+                (e[0] == 172 && (e[1] & 0xF0) == 16);
+      }
+      row("WAN IP", -1, ext.length() ? ext + (cgnat ? "  (private / CGNAT)" : "") : String("not shared"));
+      for (int i = 0; i < 64 && nm < MAP_MAX; i++) {
+        if (backTap()) break;
+        r = soap(g, "GetGenericPortMappingEntry", String("<NewPortMappingIndex>") + i + "</NewPortMappingIndex>");
+        if (!r.length()) break;
+        PortMap& p = maps[nm++];
+        memset(&p, 0, sizeof(p));
+        p.ext = xmlTag(r, "NewExternalPort").toInt();
+        p.in = xmlTag(r, "NewInternalPort").toInt();
+        strlcpy(p.proto, xmlTag(r, "NewProtocol").c_str(), sizeof(p.proto));
+        IPAddress ci; ci.fromString(xmlTag(r, "NewInternalClient"));
+        p.client = (uint32_t)ci;
+        strlcpy(p.desc, xmlTag(r, "NewPortMappingDescription").c_str(), sizeof(p.desc));
+      }
+      char d[40];
+      snprintf(d, sizeof(d), nm ? "%d open to internet (tap MAPS)" : "none open", nm);
+      row("UPnP port forwards", nm ? 2 : 0, d);
+    }
+    msg("PORTS...", "router admin services", "", WD_CYAN);
+    const uint32_t gw = gwT.ip;
+    if (tcpOpen(gw, 23, 600)) row("Telnet on router", 2, "port 23 open: clear-text admin");
+    if (tcpOpen(gw, 21, 600)) row("FTP on router", 1, "port 21 open: clear-text logins");
+    const bool h80 = tcpOpen(gw, 80, 600), h443 = tcpOpen(gw, 443, 600);
+    if (h80 || h443) {
+      HttpRes r;
+      String title, server;
+      if (h80 && httpGet(gw, 80, false, "/", r, 1024, 2500)) { title = htmlTitle(r.body); server = hval(r.hdr, "server"); }
+      const String who = title.length() ? title : server.length() ? server : String("admin page");
+      row("Admin page", h443 ? 0 : 1, String(h443 ? "HTTPS: " : "HTTP only: ") + who);
+    }
+    if (tcpOpen(gw, 53, 600)) row("DNS on router", -1, "port 53 (normal for home routers)");
+    #ifdef HAS_SD
+      String sp = sdName("router", "txt");
+      if (sp.length()) {
+        File f = SD.open(sp, FILE_WRITE);
+        if (f) {
+          f.printf("gateway=%s ssid=%s\n", ipStr(gw).c_str(), WiFi.SSID().c_str());
+          for (int i = 0; i < n; i++) f.printf("%s: %d %s\n", rows[i].name, rows[i].state, rows[i].detail);
+          for (int i = 0; i < nm; i++)
+            f.printf("map %s %u -> %s:%u \"%s\"\n", maps[i].proto, maps[i].ext, ipStr(maps[i].client).c_str(),
+                     maps[i].in, maps[i].desc);
+          f.close();
+        }
+      }
+    #endif
+    have = true;
+    frame("ROUTER / UPNP AUDIT", false, "CHECK", "MAPS");
+    drawRows("ROUTER LOOKS OK", rows, n, CY0);
+  }
+  free(maps);
+}
+
 #endif

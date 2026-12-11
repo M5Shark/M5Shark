@@ -1,16 +1,48 @@
-![M5SHARK R151](m5shark-r150-readme-banner.gif)
+![M5SHARK](m5shark-r150-readme-banner.gif)
 
-# M5SHARK R157
+# M5SHARK R158
 
 [![Buy M5SHARK](https://img.shields.io/badge/Buy-M5SHARK-blue?style=for-the-badge&logo=shopify)](https://m5shark.com/products/m5shark-marauder-v8)
 
-![Overview](assets/01-overview.png)
+![Version](https://img.shields.io/badge/version-R158-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![Radios](https://img.shields.io/badge/radios-WiFi%205GHz%20%7C%20BLE%20%7C%20802.15.4-teal) ![MCP](https://img.shields.io/badge/AI--Control-61%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
 
-A hand-held wireless security testing device built on the ESP32-C5, running the SHARK firmware with terminal UI, theme engine, 50+ tools, and full AI assistant control via MCP.
-
-![Version](https://img.shields.io/badge/version-R157-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![MCP](https://img.shields.io/badge/AI--Control-58%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
+M5SHARK is a hand-held wireless security tool built on the ESP32-C5. It runs the SHARK firmware: a touch-screen terminal UI with four themes, more than 100 tools for Wi-Fi, Bluetooth, Zigbee/Thread, GPS, local networks and apps, and full control from an AI assistant over USB.
 
 > **Get the device:** [m5shark.com/products/m5shark-marauder-v8](https://m5shark.com/products/m5shark-marauder-v8)
+
+![Overview](assets/01-overview.png)
+
+## What's new in R158
+
+- **New main-menu section: App Hacking.** Seven tools for testing the web apps, APIs and services on a network you own or are allowed to test. They only read, and never change anything on the target.
+- **LAN Camera Finder.** Finds IP cameras and video recorders on your Wi-Fi and shows any whose video stream plays without a password.
+- **Router/UPnP Audit.** Lists every port forward that apps opened on your router by themselves.
+- **688 KB of flash freed.** The shark and spider pet sprites now use the same packed 2-bit format as the Matrix pets. They look exactly the same, and the firmware went from 3.60 MB to 2.92 MB, leaving room for future tools.
+- **Builds on a Mac.** `build-shark-v8-mac.sh` now patches TFT_eSPI for the ESP32-C5 by itself, so Mac builds no longer boot to a blank or white screen.
+
+## Contents
+
+- [Hardware](#hardware)
+- [Main menu](#main-menu)
+- [App Hacking (R158)](#app-hacking-r158)
+- [Shark Lab](#shark-lab)
+- [Cyber Defense](#cyber-defense)
+- [Wi-Fi](#wi-fi)
+- [Bluetooth](#bluetooth)
+- [GPS](#gps)
+- [BadUSB over BLE](#badusb-over-ble)
+- [Card Control and Chameleon Ultra](#card-control-and-chameleon-ultra)
+- [Operator Profile and themes](#operator-profile-and-themes)
+- [Prank and Games](#prank-and-games)
+- [Web Control](#web-control)
+- [Flashing](#flashing)
+- [Serial CLI](#serial-cli)
+- [AI control (MCP)](#ai-control-mcp)
+- [Building from source](#building-from-source)
+- [Project layout](#project-layout)
+- [Troubleshooting](#troubleshooting)
+- [Version history](#version-history)
+- [Legal](#legal)
 
 ![divider](assets/10-ascii-divider.gif)
 
@@ -18,92 +50,204 @@ A hand-held wireless security testing device built on the ESP32-C5, running the 
 
 ![Hardware](assets/02-hardware.png)
 
-| Component | Specification |
+| Part | Details |
 |---|---|
-| MCU | ESP32-C5 (RISC-V dual-core) |
-| Flash | 8 MB (custom `shark_8mb` partition: 2× 3.6 MB OTA slots + 1.1 MB SPIFFS) |
+| MCU | ESP32-C5 (RISC-V) |
+| Radios | Wi-Fi 6 on 2.4 and 5 GHz, Bluetooth 5 LE (NimBLE), IEEE 802.15.4 (Zigbee / Thread) |
+| Flash | 8 MB, custom layout: two 3.6 MB OTA app slots and 1.1 MB SPIFFS |
 | RAM | PSRAM enabled |
-| Display | 240×320 ILI9341-class resistive touch, 40 MHz SPI |
-| Radio | Wi-Fi 2.4+5 GHz / Bluetooth 5 (NimBLE) |
-| GPS | UART module with external antenna (u.FL/SMA) |
-| Storage | microSD (FAT32, dedicated SPI) |
-| Battery | IP5306 power management (I²C) |
-| USB | CH340 serial bridge for flashing + console |
+| Display | 240×320 ILI9341, resistive touch, 40 MHz SPI |
+| GPS | UART module with external antenna (u.FL / SMA) |
+| Storage | microSD (FAT32) |
+| Power | Battery with IP5306 power management (I²C) |
+| USB | CH340 serial bridge for flashing and the console |
 
-### 3D Printable Case
-
-STL files for the M5SHARK enclosure are in [`hardware/m5shark-v8-3d-case-stl.rar`](hardware/m5shark-v8-3d-case-stl.rar).
+**3D-printable case:** the STL files are in [`hardware/m5shark-v8-3d-case-stl.rar`](hardware/m5shark-v8-3d-case-stl.rar).
 
 ![divider](assets/10-ascii-divider.gif)
 
-## Features
+## Main menu
 
-![Features](assets/features.png)
+The home screen is a 2-column grid of tiles with PREV / NEXT paging.
 
-### Wi-Fi Tools
+| Tile | What's inside |
+|---|---|
+| **Cyber Defense** | Detectors and monitors: deauth, evil twin, Pineapple, trackers, skimmers, spectrum, handshakes, session report |
+| **Shark Lab** | Shark Guard all-in-one monitor plus 12 recon and defense tools (Zigbee, LAN, DNS, BLE GATT…) |
+| **App Hacking** | 7 tools for web apps, APIs, exposed services, TLS, cameras and the router (new in R158) |
+| **WiFi** | Scanners, sniffers, attacks, wardrive, Join WiFi, SSID generator |
+| **Bluetooth** | Sniffers, BLE spam and spoofing, Fox Hunt |
+| **GPS** | GPS data, GPX tracker, navigation radar |
+| **Device** | Settings, themes, brightness, Web Control, SD update, info |
+| **BadUSB Tools** | Keyboard over BLE with a Ducky script engine |
+| **Card Control** | Chameleon Ultra remote (read, emulate, slots) |
+| **Operator Profile** | Your shark pet, XP, level and rank |
+| **Prank** | Harmless Wi-Fi and BLE pranks |
+| **Games** | Built-in games |
+| **Reboot** | Restart the device |
+
+![divider](assets/10-ascii-divider.gif)
+
+## App Hacking (R158)
+
+Main menu → **App Hacking**. Join a Wi-Fi network first (WiFi → General → Join WiFi).
+
+These tools are for **networks, apps and devices you own or are allowed to test**. Every tool only reads: requests are plain GETs and harmless protocol checks, no logins are tried and nothing is changed. Every tool saves its results to the SD card under `/lab/`. A long scan can be stopped with BACK.
+
+**Web App Finder** picks the **target**. The other web tools (API Exposure, Security Headers, TLS Inspector) test that target, or your router if none is picked.
+
+| Tool | What it does | SD log |
+|---|---|---|
+| **Web App Finder** | Finds every live host on the /24, then checks 10 web ports (80, 443, 8080, 8443, 8000, 8888, 3000, 5000, 9000, 81). Shows each app's status code, `Server` header and page title, and detects HTTPS on unusual ports. Tap a row to make it the target. | `webapps_N.csv` |
+| **API Exposure Scan** | Checks the target for 16 commonly leaked files and endpoints: `.env`, `.git/HEAD`, Spring `actuator/env` and `health`, `phpinfo.php`, `config.json`, `backup.zip`, `.DS_Store`, `server-status`, `/metrics`, Swagger / OpenAPI docs, `/graphql`, `/admin` and `robots.txt`. A random path is fetched first, so apps that answer every URL with the same page don't cause false alarms. Results are split into **secret leak**, **should not be public** and **info**. | `apiscan_N.txt` |
+| **Security Headers** | Pass / warn / fail for HTTPS and HSTS, Content-Security-Policy, clickjacking protection (X-Frame-Options or CSP frame-ancestors), `nosniff`, version leaks (`Server` / `X-Powered-By`), cookie `HttpOnly` / `Secure` flags and CORS `*`. | `headers_N.txt` |
+| **Exposed Services** | Looks across the whole LAN for 12 risky services: ADB 5555, Redis, MQTT, Docker API, Elasticsearch, memcached, MongoDB, Telnet, FTP, VNC, MySQL and RTSP. Each open one gets a read-only check, such as Redis `PING`, an MQTT anonymous connect, Docker `/version` or memcached `stats`, to show whether it is **open to anyone** or asks for a login. The worst ones are listed first. | `services_N.csv` |
+| **TLS Inspector** | Reads the target's HTTPS certificate: who it's for, who issued it, self-signed, validity dates (expired or nearly expired, once the clock is set), key type and size, and a weak SHA-1 / MD5 signature. | `tls_N.txt` |
+| **LAN Camera Finder** | Finds IP cameras and video recorders three ways: ONVIF WS-Discovery, RTSP ports 554 / 8554, and the camera's web page. Names the brand when it can tell (Hikvision, Dahua, Reolink, Amcrest, Axis, Foscam, XMEye, Hipcam, Tapo, UniFi, EZVIZ). Then it asks each camera for its stream without a password: **RTSP OPEN, no password** in red means anyone on the Wi-Fi can watch it. | `lancams_N.csv` |
+| **Router/UPnP Audit** | Says whether the router lets devices open ports on their own (UPnP), and reads your internet IP (flags a private or CGNAT address). Lists every port forward apps opened (tap **MAPS**), and flags Telnet or FTP on the router or an admin page that only uses HTTP. Only UPnP `Get…` calls are sent. | `router_N.txt` |
+
+![divider](assets/10-ascii-divider.gif)
+
+## Shark Lab
+
+Main menu → **Shark Lab**. Recon and defense tools for the ESP32-C5. Each one is a full screen with BACK / START / STOP keys and saves to `/lab/`.
+
+| Tool | What it does |
+|---|---|
+| **SHARK GUARD (all-in-1)** | Runs every detector at the same time: deauth attacks, beacon spam, evil twins and Pwnagotchi on Wi-Fi, and BLE popup spam and trackers following you. Shows one threat banner (ALL CLEAR / SUSPICIOUS / THREAT DETECTED) with a live event feed. It hops 2.4 + 5 GHz, or stays on your channel when Wi-Fi is joined. Log: `guard_N.log`. |
+| **Zigbee/Thread Sniff** | Uses the C5's 802.15.4 radio. Hops channels 11–26 (tap to lock one) and lists each PAN with its type (Zigbee or Thread, with the Thread network name), frames, devices and RSSI. Writes a Wireshark PCAP (`zb_N.pcap`, linktype 230). |
+| **LAN Discovery** | Finds devices with mDNS (17 service types), SSDP/UPnP (reads names and models) and a NetBIOS sweep. Tags routers, printers, Chromecast, AirPlay, HomeKit, cameras, smart TVs, NAS and Windows PCs. Log: `lan_N.csv`. |
+| **WiFi Audit** | Grades every nearby network CRIT / HIGH / WARN / OK: open, WEP, WPA1, TKIP, WPS, WPA2-only, and notes WPA3 / transition / OWE. Log: `audit_N.csv`. |
+| **Rogue DHCP Check** | Sends DHCPDISCOVER and alarms when more than one DHCP server answers or the gateway doesn't match. |
+| **ARP Guard** | Learns the gateway MAC and DNS server, then alarms on a change or when another IP uses the gateway's MAC (ARP spoof / MITM). Log: `arp_N.log`. |
+| **BLE GATT Explorer** | Connects to a chosen BLE device and lists its services and characteristics, reading name, maker, model, firmware and battery. It never writes to the target. |
+| **Evil Twin Watch** | Groups networks by name and flags open clones of secured networks, copies with different security or a different router maker, while letting real mesh systems pass. Log: `twin_N.log`. |
+| **Hidden Cam Finder** | Over the air (no Wi-Fi join needed): finds camera hotspots by maker MAC and name, and devices that keep uploading like a streaming camera. Tap a suspect for a hot/cold signal meter. Log: `cams_N.csv`. |
+| **DNS/MITM Check** | Five tests: forged DNS answers, fake-domain redirects, DNS interception, public DNS blocked or forged, and captive portal / HTTP rewriting. Log: `dnscheck_N.txt`. |
+| **New Device Alert** | ARP-sweeps the /24 every 30 s and alarms when a new MAC joins. It also marks devices that left and phones using a private MAC. Log: `newdev_N.log`. |
+| **Tracker Watch** | AirTag (lost mode), Find My accessories, SmartTag, Tile, Chipolo and Google Find Hub tags. Warns when one stays near you for 10+ minutes and has a hot/cold finder. |
+| **BLE Spam Detect** | Counts senders of Apple, Samsung, Google Fast Pair and Windows Swift Pair popups, and raises a flood alarm with the loudest sender. Log: `blespam_N.log`. |
+
+![divider](assets/10-ascii-divider.gif)
+
+## Cyber Defense
+
+Main menu → **Cyber Defense**. Passive monitors that watch the air around you:
+
+- **RuView CSI**: Wi-Fi channel-state view of a chosen network
+- **Drone RID Detector**: Remote ID broadcasts from drones
+- **Deauth Guard** / **Deauth Alarm**: detect deauthentication attacks
+- **Pineapple Watch** / **MultiSSID Watch** / **Evil Twin Scan**: rogue access point detection
+- **Tracker Monitor** / **Tracker Detect**: Bluetooth trackers near you
+- **Card Skimmer**: Bluetooth card-skimmer signatures
+- **AP + Client Map**: which devices talk to which access point
+- **WiFi Spectrum** / **BLE Spectrum** / **Packet Rate** / **Channel Summary**: live activity graphs
+- **Handshake Watch**: WPA handshakes on the air
+- **PCAP Logger**: capture to SD for Wireshark
+- **Wardrive Log** and **Session Report**: summary of everything seen in the session
+
+![divider](assets/10-ascii-divider.gif)
+
+## Wi-Fi
 
 ![Wireless](assets/03-wireless.png)
 
-- **Scan AP** — active dual-band survey (2.4+5 GHz, hidden networks), per-network detail (SSID, channel+band, security type, RSSI bar, OPEN flagged), tap-to-select targets for attacks
-- **Wardrive** — WiGLE-format CSV logging (Wi-Fi + BLE rows), works without GPS fix (0-coords until lock), TAG POI marker, SURVEY LOG dashboard, GPX POI files
-- **MAC Monitor** — top-talker device tracking (WiFi + BLE), follow marker, amber highlight
-- **Beacon/Probe/EAPOL/Deauth sniffers** — PCAP capture to SD
-- **Packet Monitor** — live per-type bar graphs (MGMT/DATA/CTRL)
-- **Channel Analyzer** — auto-sweep spectrum, busy-channel ranking
-- **Pineapple Watch** / **Multi-SSID Watch** — rogue AP detection
-- **Attacks** — beacon spam, auth rush, deauth, CSA, evil portal (authorized targets only)
+- **Scan AP**: active dual-band survey (2.4 + 5 GHz, hidden networks) with SSID, channel and band, security, RSSI bar and OPEN flagged. Tap to select targets.
+- **Join WiFi**: connect to a network (needed for App Hacking, LAN and DNS tools).
+- **Wardrive**: WiGLE-format CSV (Wi-Fi + BLE rows). Works before a GPS fix (0 coordinates until lock), with a TAG POI marker and SURVEY LOG dashboard.
+- **MAC Monitor**: top-talker tracking for Wi-Fi and BLE devices.
+- **Sniffers**: beacon, probe, EAPOL / PMKID, deauth and raw capture to PCAP on SD.
+- **Packet Monitor** and **Channel Analyzer**: per-type graphs, busy-channel ranking.
+- **SSID Generator**: 10–2000 names, presets, touch keyboard, feeds beacon spam / probe flood / evil portal.
+- **Attacks** (authorized targets only): beacon spam, probe flood, auth rush, deauth, CSA, evil portal.
 
-### Bluetooth Tools
+![divider](assets/10-ascii-divider.gif)
 
-- **Sniffers** — FindMy Sniff/Monitor, Flipper, Flock, Meta Detect, Card Skimmers, Bluetooth Analyzer, Fox Hunt
-- **Attacks** — Sour Apple, Apple Juice, Swiftpair, Samsung, Google, Flipper, Spam All, Spoof Airtag (deinit-free, MAC rotation at runtime)
-- **BLE crash guard** — if BLE init ever crashes, next boot locks BLE out (auto-recovers after 5 clean boots)
+## Bluetooth
 
-### BadUSB Suite (over BLE)
+- **Sniffers**: FindMy, Flipper Zero, Flock cameras, Meta Ray-Ban, card skimmers, Bluetooth Analyzer, Fox Hunt.
+- **BLE attacks** (authorized testing only): Sour Apple, Apple Juice, Swift Pair, Samsung, Google, Flipper, Spam All, Spoof AirTag, with MAC rotation.
+- **BLE crash guard**: if BLE init ever crashes, the next boot locks BLE out. It recovers by itself after 5 clean boots.
 
-Eight tools: SD payload picker (Ducky scripts), type text, self-test, Win recon, Win Wi-Fi keys, Linux recon, parameterized bash reverse shell, lock target. Free modifier combos (`CTRL-ALT t`, `GUI SHIFT s`).
+![divider](assets/10-ascii-divider.gif)
 
-### GPS Tools
+## GPS
 
 ![Signal Flow](assets/09-signal-flow.gif)
 
-- **GPS Data** — fix pill (READY/NO FIX/NO ANT), SIGNALS + BEST dB live signal meter (GSV parsed), position panel, ANTENNA OPEN warning, animated SEARCHING counter
-- **GPX Tracker** — one track point per second while fix exists
-- **Wardrive integration** — coordinates auto-populate on lock
+- **GPS Data**: fix status (READY / NO FIX / NO ANT), live SIGNALS and BEST dB meter, position panel, antenna-open warning.
+- **GPX Tracker**: one track point per second while there is a fix.
+- **Navigation radar** and automatic coordinates in wardrive logs.
 
-### Shark Lab (R156-R157, new)
-Main menu → **Shark Lab**. Every tool saves its results to SD under `/lab/`.
-- **SHARK GUARD (all-in-1)** (R157): runs every detector at the same time, which Marauder can't do. It watches WiFi (deauth attacks, beacon spam, evil twins, Pwnagotchi) and BLE (popup spam, trackers following you) together and shows one threat banner (ALL CLEAR / SUSPICIOUS / THREAT DETECTED) with a live event feed. It hops 2.4 + 5 GHz, or stays on your channel when WiFi is joined. Tap to acknowledge. The log goes to `/lab/guard_N.log`.
-- **Zigbee/Thread Sniff**: uses the C5's IEEE 802.15.4 radio. It hops channels 11-26 (tap to lock one) and lists each PAN with its type (Zigbee / Thread, with the Thread network name), frame count, device count and RSSI. It also shows per-channel activity and writes a Wireshark PCAP (`/lab/zb_N.pcap`, linktype 230). Wi-Fi pauses while it sniffs.
-- **LAN Discovery**: after Join WiFi, finds devices with mDNS (17 service types), SSDP/UPnP (reads each device description to get its name and model) and a NetBIOS name sweep of the /24. Each host is tagged as router, printer, Chromecast, AirPlay, HomeKit, camera, smart TV, NAS, Windows PC and so on. Results go to `/lab/lan_N.csv`.
-- **WiFi Audit**: grades every nearby network CRIT / HIGH / WARN / OK. It flags open networks, WEP, WPA1, TKIP, WPS enabled and WPA2-only, and notes WPA3 / transition / OWE. Results go to `/lab/audit_N.csv`.
-- **Rogue DHCP Check**: sends DHCPDISCOVER and counts the servers that answer. It alarms on more than one server or on a gateway mismatch, and the lease renews afterwards.
-- **ARP Guard**: learns the gateway MAC and DNS server, then alarms on a change, or when another IP shares the gateway MAC (ARP-spoof / MITM). The log goes to `/lab/arp_N.log`.
-- **BLE GATT Explorer**: scans, connects to a chosen device and lists its services and characteristics with their properties, reading values such as name, maker, model, firmware and battery. It is read-only and never writes to the target.
-- **Evil Twin Watch** (R157): rescans every few seconds and groups networks by name. It flags an open clone of a secured network (CRIT), copies that use different security (HIGH) or a different router maker (WARN), and passes real mesh systems. Alerts go to `/lab/twin_N.log`.
-- **Hidden Cam Finder** (R157): looks for camera hotspots (camera-maker MACs and names like HDWiFiCam, V380, IPC), then sniffs data frames to find devices that keep uploading, as a streaming camera does. On a joined WiFi it watches that channel; otherwise it hops 2.4 and 5 GHz. Tap a suspect for a live signal meter that gets stronger as you get closer. Results go to `/lab/cams_N.csv`.
-- **DNS/MITM Check** (R157): after Join WiFi, runs five tests: forged DNS answers for known names, fake-domain redirects, DNS interception (a dead IP that answers), public DNS blocked or forged, and captive portal or HTTP rewriting. Results go to `/lab/dnscheck_N.txt`.
-- **New Device Alert** (R157): ARP-sweeps the /24 to learn who is on the network, then rechecks every 30 s and alarms when a new MAC joins. It also marks devices that left and phones using a private MAC. The log goes to `/lab/newdev_N.log`.
-- **Tracker Watch** (R157): listens for AirTag (lost mode), Find My accessories, Samsung SmartTag, Tile, Chipolo and Google Find Hub tags. It warns when one has stayed near you for 10+ minutes. Tap a tracker for a hot/cold signal finder.
-- **BLE Spam Detect** (R157): counts distinct senders of Apple, Samsung, Google Fast Pair and Windows Swift Pair popups. More than 8 new addresses of one kind in 5 s raises a flood alarm showing the loudest sender. The log goes to `/lab/blespam_N.log`.
+![divider](assets/10-ascii-divider.gif)
 
-### Chameleon Ultra Remote
+## BadUSB over BLE
 
-Full BLE central link with auto-connect/auto-reconnect. Nordic UART Service (verified from CU firmware source). Dashboard (version/mode/battery/slot), mode toggle, slot switching (1-8), READ HF (ISO14443-A UID/ATQA/SAK), READ LF (EM4100), EMULATE HF/LF (MIFARE Classic 1K / EM4100 on active slot).
+The device pairs as a Bluetooth keyboard. There are eight tools:
+- SD payload picker for Ducky scripts
+- Type text
+- Self-test
+- Windows recon
+- Windows Wi-Fi keys
+- Linux recon
+- Bash reverse shell with your own settings
+- Lock target
 
-### SSID Generator
+Modifier combos such as `CTRL-ALT t` and `GUI SHIFT s` work.
 
-Count steppers (10-2000), presets, GENERATE random names, ADD SSID via touch keyboard, CLEAR list. Feeds Beacon Spam / Probe Flood / Evil Portal.
+![divider](assets/10-ascii-divider.gif)
 
-### Web Control
+## Card Control and Chameleon Ultra
 
-Browser dashboard over the device's AP: live scan results, attack control, SD file manager, Evil Portal HTML management, wardrive log download, wallpaper upload.
+Full Bluetooth link to a Chameleon Ultra, with auto-connect and auto-reconnect over the Nordic UART Service.
+- **Dashboard:** version, mode, battery and active slot. You can switch mode and slots (1–8).
+- **Read:** READ HF (ISO14443-A UID / ATQA / SAK) and READ LF (EM4100).
+- **Emulate:** EMULATE HF / LF on the active slot.
 
-### Theme Engine
+![divider](assets/10-ascii-divider.gif)
+
+## Operator Profile and themes
 
 ![Themes](assets/07-themes.png)
 
-Four themes: **Matrix** (green phosphor, default), **Watch Dogs** (bone white + cyan), **Cyber 2077** (yellow neon), **Spider** (red/blue). NVS-persisted, splash art matches active theme.
+- **Four themes:**
+  - **Matrix** (green phosphor, default)
+  - **Watch Dogs** (bone white and cyan)
+  - **Cyber 2077** (yellow neon)
+  - **Spider** (red and blue)
+
+  The theme is saved across reboots, and the splash art matches it.
+- **Operator Profile:** an animated shark pet with 12 moods (idle, swim, curious, happy, sleep, scan, alert, hungry, sad, grumpy, affection, level up). It is drawn differently in each theme, and you earn XP, levels and ranks as you use the tools.
+
+![Pet](assets/profile/firmware/profile-avatar-animation-preview.gif) ![Matrix pet](assets/profile/firmware/profile-matrix-avatar-animation-preview.gif) ![Spider pet](assets/profile/firmware/profile-spider-avatar-animation-preview.gif) ![Cyber 2077 pet](assets/profile/firmware/profile-cyber2077-avatar-animation-preview.gif)
+
+![divider](assets/10-ascii-divider.gif)
+
+## Prank and Games
+
+- **Wi-Fi pranks**:
+  - Funny Hotspot
+  - SSID Rotator
+  - Guest Counter
+  - Prank / Meme / Custom Portal
+  - Monkey WiFi
+- **Bluetooth pranks**:
+  - BLE Name Broadcast and Rotator
+  - BLE Advertiser and Beacon
+  - BLE Radar and Hunt
+  - Shark Hunt (Beacon and Seeker)
+- **Games**: built-in games on the touch screen. New games can be made and installed through MCP.
+
+![divider](assets/10-ascii-divider.gif)
+
+## Web Control
+
+A browser dashboard served over the device's own access point. It has:
+- Live scan results and attack control
+- SD file manager
+- Evil Portal HTML management
+- Wardrive log download
+- Wallpaper upload
 
 ![divider](assets/10-ascii-divider.gif)
 
@@ -111,9 +255,9 @@ Four themes: **Matrix** (green phosphor, default), **Watch Dogs** (bone white + 
 
 ![Flashing](assets/05-flashing.png)
 
-### USB flash from PC (recommended)
+### Windows (flash kit)
 
-Download a flash kit from [Releases](https://github.com/M5Shark/M5SHARK/releases), extract, then:
+Download a flash kit from [Releases](https://github.com/M5Shark/M5Shark/releases), extract it, then:
 
 ```powershell
 cd <extracted folder>
@@ -122,15 +266,24 @@ powershell -ExecutionPolicy Bypass -File ".\flash-full-fast.ps1" -Port COM6
 
 Replace `COM6` with your device's port (Device Manager → Ports).
 
-- If it won't connect: **hold BOOT, tap RESET, release after 2 seconds**, then retry
-- If the write cuts out: add `-Baud 460800`
-- Wait for **"WRITE COMPLETED"** in green, then **press RESET**
+### Mac / Linux (esptool)
 
-### SD card update (no PC, R138+ only)
+```bash
+esptool --chip esp32c5 --port /dev/cu.usbserial-XXXX --baud 460800 write-flash -z \
+  0x2000 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x10000 m5shark.bin
+```
 
-Copy `update.bin` to the SD card root → Card Control → Update Firmware → select the file. A live progress bar and percentage counter runs during the write.
+### Flashing tips
 
-> **Important:** R138 changed the partition table (bigger 3.6 MB OTA slots). Devices on R137 or older must be updated over USB with a **full flash** (not `-Quick`, not SD update).
+- If it won't connect, **hold BOOT, tap RESET, release BOOT after 2 seconds**, then try again.
+- If the write cuts out, lower the speed (`--baud 115200`, or `-Baud 460800` on the Windows kit) and run it again.
+- After **"WRITE COMPLETED"** / "Hash of data verified", **press RESET**.
+
+### SD card update (no computer, R138 and later)
+
+Copy `update.bin` to the root of the SD card, then go to Card Control → Update Firmware and pick the file. A progress bar shows the write.
+
+> **Coming from R137 or older?** R138 changed the partition table. Do one full USB flash first; SD updates work after that.
 
 ![divider](assets/10-ascii-divider.gif)
 
@@ -138,19 +291,80 @@ Copy `update.bin` to the SD card root → Card Control → Update Firmware → s
 
 ![Serial CLI](assets/06-serial-cli.png)
 
-Connect via any terminal (PuTTY, Arduino Serial Monitor) at 115200 baud:
+Open any serial terminal at **115200 baud**:
 
 ```
-help                              full command list
-wardrive                          start wardrive
-sniffbt                           Bluetooth scan all
-sniffbt -t airtag/flipper/flock/meta   targeted passive sniffs
-blespam -t sourapple/all          BLE advertising attacks
-gpsdata                           full GPS block (fix, sats, antenna, position)
-nmea                              raw NMEA stream (antenna status visible)
-stopscan                          stop the running tool
-reboot                            restart
-cleardevice                       factory-clear settings
+help                                  full command list
+scanall                               scan access points and stations
+wardrive                              start wardrive
+sniffbt                               Bluetooth scan
+sniffbt -t airtag/flipper/flock/meta  targeted passive sniffs
+blespam -t sourapple/all              BLE advertising attacks
+gpsdata                               GPS fix, satellites, antenna, position
+nmea                                  raw NMEA stream
+stopscan                              stop the running tool
+reboot                                restart
+```
+
+![divider](assets/10-ascii-divider.gif)
+
+## AI control (MCP)
+
+Control the whole device from Claude, ChatGPT or any MCP-capable assistant over the USB cable. The server in [`mcp-server/`](mcp-server/) has **61 tools** and finds the port by itself.
+
+```bash
+pip install pyserial mcp
+```
+
+Add it to your assistant's MCP config (for Claude Desktop, `claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "m5shark": {
+      "command": "python",
+      "args": ["/path/to/M5Shark/mcp-server/m5shark_mcp.py"]
+    }
+  }
+}
+```
+
+| Category | Tools |
+|---|---|
+| Connection | connect, disconnect, status, send_command, help, version |
+| Wi-Fi scan | scan_ap, sniff_beacon, sniff_probe, sniff_deauth, sniff_pmkid, sniff_raw, packet_monitor, channel_analyzer, set_channel |
+| Wi-Fi attacks | beacon_spam, deauth_flood, auth_rush, evil_portal |
+| SSID and targets | ssid_add, ssid_generate, ssid_list, ssid_clear, ssid_select, list_aps, select_ap, list_stations, select_station |
+| Bluetooth | ble_scan, ble_scan_airtag, ble_scan_flipper, ble_scan_flock, ble_scan_meta, ble_scan_skimmers, ble_spam, ble_spoof_airtag, ble_stop |
+| GPS and wardrive | gps_data, gps_nmea, gps_tracker, gps_poi, wardrive_start, stop_scan, list_sd, read_file |
+| BadUSB | badusb_run, badusb_type |
+| Games | game_list, game_create, game_play, game_delete |
+| System and settings | battery, heap, reboot, set_theme, set_led, set_brightness, settings_save, settings_load, settings_list, factory_reset |
+
+See [`mcp-server/README.md`](mcp-server/README.md) for details.
+
+**Example prompts**
+
+```
+Connect to my M5SHARK and give me a full status report
+```
+```
+Scan for nearby Wi-Fi networks and rank the open ones by signal strength
+```
+```
+Start wardriving, stop after 30 seconds and show me what was logged
+```
+```
+Are there any AirTags, Flipper Zeros or card skimmers near me?
+```
+```
+Do a full site survey (Wi-Fi, Bluetooth, GPS, channels) and give me a threat report
+```
+```
+Make me a new game and install it on the device
+```
+```
+Switch the theme to Cyber 2077 and set brightness to 5
 ```
 
 ![divider](assets/10-ascii-divider.gif)
@@ -159,283 +373,62 @@ cleardevice                       factory-clear settings
 
 ![Building](assets/building-from-source.png)
 
-```bash
+**Windows**
+
+```powershell
 powershell -ExecutionPolicy Bypass -File build-shark-v8.ps1
 ```
 
-The build uses:
-- Arduino ESP32 core 3.3.4 (isolated config: `arduino-cli-esp32-3.3.4.yaml`)
-- NimBLE-Arduino 2.5.1 (vendored in `.build-libraries/`)
-- TFT_eSPI (vendored, User_Setup.h pins validated by the build script)
-- Custom `shark_8mb` partition layout (`m5shark/partitions.csv`)
+**Mac**
+
+```bash
+./build-shark-v8-mac.sh
+```
+
+The Mac script runs [`tools/tft_espi_c5/patch_tft_espi_c5.py`](tools/tft_espi_c5/) before compiling. Stock TFT_eSPI 2.5.x doesn't support the ESP32-C5, which gives a blank or white screen or a hang at `[BOOT] 02 display init`. The patch:
+- Sends the C5 down TFT_eSPI's ESP32-C3 SPI driver.
+- Adds the SPI_UPDATE latch the C5 needs before each transfer.
+- Installs the pin map from `tools/tft_espi_c5/User_Setup.h`.
+
+It is safe to run more than once.
+
+Toolchain:
+- **Board core:** Arduino ESP32 core 3.3.4 (ESP-IDF 5.5.1), isolated config in `arduino-cli-esp32-3.3.4.yaml`
+- **Bluetooth:** NimBLE-Arduino 2.5.1
+- **Display:** TFT_eSPI 2.5.33, ILI9341 at 40 MHz. Pins: MISO 2, MOSI 7, SCLK 6, CS 23, DC 24, BL 8, TOUCH_CS 9.
+- **Partitions:** custom `shark_8mb` layout (`m5shark/partitions.csv`)
+
+The build writes `m5shark.ino.bin` (also used as the SD `update.bin`), the bootloader and the partition table, and checks that the image fits the 3.6 MB OTA slot.
 
 ![divider](assets/10-ascii-divider.gif)
 
-## Architecture
+## Project layout
 
 ![Architecture](assets/architecture.png)
 
 ```
 m5shark/
-├── m5shark.ino          # main setup/loop, boot trace, splash
-├── configs.h            # hardware pin map, display geometry, feature flags
-├── WiFiScan.cpp/.h      # all Wi-Fi scanning, attacks, wardrive, CLI helpers
-├── MenuFunctions.cpp/.h # menu system, all dashboards, touch handling
-├── SharkUI.cpp/.h       # boot splash (skull morph + DedSec), idle wallpaper
-├── SharkTheme.cpp/.h    # 4-theme engine with NVS persistence
-├── SharkWeb.cpp/.h      # Web Control AP + browser dashboard
-├── SharkPrank.cpp/.h    # WiFi + BLE prank suite (monkey, portals, hunts)
-├── SharkChameleon.cpp/.h # Chameleon Ultra BLE remote
-├── BadUsb.cpp/.h        # BLE BadUSB suite (8 tools, Ducky engine)
-├── SharkIceNav.cpp/.h   # GPS navigation radar
-├── Display.cpp/.h       # display primitives, touch, scan cards
-├── CommandLine.cpp/.h   # serial CLI
-├── GpsInterface.cpp/.h  # GPS UART + GSV signal meter
-├── SDInterface.cpp/.h   # SD card + firmware update
-└── ...                  # EvilPortal, WdgResponse, buffer, settings, etc.
-```
-
-![divider](assets/10-ascii-divider.gif)
-
-## AI Assistant Control (MCP)
-
-Control the ENTIRE device from Claude, ChatGPT, or any AI assistant over USB cable. 58 tools covering every firmware capability.
-
-### Setup
-
-```bash
-pip install pyserial mcp
-```
-
-Add to Claude Desktop (`claude_desktop_config.json`) — **port is auto-detected, just plug in the device**:
-
-```json
-{
-  "mcpServers": {
-    "m5shark": {
-      "command": "python",
-      "args": ["C:\\path\\to\\m5shark_mcp.py"]
-    }
-  }
-}
-```
-
-### All 58 AI Tools
-
-| Category | Tools |
-|---|---|
-| Connection | connect, disconnect, status, send_command, help, version |
-| Wi-Fi Scan | scan_ap, sniff_beacon, sniff_probe, sniff_deauth, sniff_pmkid, sniff_raw, packet_monitor, channel_analyzer, set_channel |
-| Wi-Fi Attacks | beacon_spam, deauth_flood, auth_rush, cSA_attack, evil_portal |
-| SSID | ssid_add, ssid_generate, ssid_list, ssid_clear, ssid_select |
-| Targets | list_aps, select_ap, list_stations, select_station |
-| Bluetooth | ble_scan, ble_scan_airtag, ble_scan_flipper, ble_scan_flock, ble_scan_meta, ble_scan_skimmers, ble_spam, ble_spoof_airtag, ble_stop |
-| GPS | gps_data, gps_nmea, gps_tracker, gps_poi |
-| Wardrive | wardrive_start, stop_scan, list_sd, read_file |
-| BadUSB | badusb_run, badusb_type |
-| System | battery, heap, reboot, set_theme, set_led, set_brightness |
-| Settings | settings_save, settings_load, settings_list, factory_reset |
-
-### Prompt Examples — Getting Started
-
-```
-Connect to my M5SHARK and give me a full status report
-```
-
-```
-What firmware version am I running and how's my battery?
-```
-
-```
-Show me the help text so I can see all available commands
-```
-
-```
-How much free memory do I have?
-```
-
-### Prompt Examples — Wi-Fi Reconnaissance
-
-```
-Scan for all nearby Wi-Fi networks and show me the results with signal strength
-```
-
-```
-What channel is my device on right now? Switch it to channel 6
-```
-
-```
-Run a channel analysis and tell me which channels are the busiest
-```
-
-```
-Start a packet monitor and tell me what kind of traffic is in the air
-```
-
-```
-Sniff for probe requests — what devices are looking for networks?
-```
-
-```
-Are there any hidden networks nearby?
-```
-
-```
-Find all open (unsecured) Wi-Fi networks nearby and rank them by signal strength
-```
-
-### Prompt Examples — Wardriving
-
-```
-Start wardriving and let me know when you've found more than 10 networks
-```
-
-```
-Start wardriving, then after 30 seconds stop it and show me what was logged
-```
-
-```
-Read the latest wardrive log from the SD card
-```
-
-```
-Mark this location as a point of interest
-```
-
-```
-I'm wardriving. Every time you find a new network, tell me the SSID, channel, and signal strength. Also track my GPS position.
-```
-
-### Prompt Examples — GPS
-
-```
-What's my GPS status? Do I have a fix and how many satellites?
-```
-
-```
-Show me my exact latitude, longitude, and altitude
-```
-
-```
-What's my signal quality — best dB and signal count?
-```
-
-```
-Start GPS tracking and log my route
-```
-
-### Prompt Examples — Bluetooth
-
-```
-Scan for all nearby Bluetooth devices
-```
-
-```
-Are there any Flipper Zeros near me?
-```
-
-```
-Check for AirTags or FindMy devices nearby
-```
-
-```
-Look for card skimmers in the area
-```
-
-```
-Scan for Meta Ray-Ban devices
-```
-
-```
-Stop the Bluetooth scan
-```
-
-### Prompt Examples — Wi-Fi Attacks (authorized targets only)
-
-```
-Generate 50 random SSIDs for beacon spam
-```
-
-```
-List all the SSIDs I have in my target list
-```
-
-```
-List all the access points you've found, then select the first one as target
-```
-
-```
-Run a deauth flood on the selected access point
-```
-
-```
-Start an evil portal
-```
-
-```
-Stop all attacks now
-```
-
-```
-Set up the device for a penetration test: generate 100 SSIDs, select the target AP, and prepare a beacon spam — but don't start the attack yet
-```
-
-### Prompt Examples — BadUSB
-
-```
-Run the BadUSB payload at /SCRIPTS/payload.ducky
-```
-
-```
-Type "Hello from Claude" on the paired target
-```
-
-### Prompt Examples — System & Settings
-
-```
-Change the theme to Cyber 2077
-```
-
-```
-Set the display brightness to level 5
-```
-
-```
-Set the LED to red
-```
-
-```
-Show me all my current settings
-```
-
-```
-Save my current settings
-```
-
-```
-Factory reset the device
-```
-
-```
-Reboot my device
-```
-
-### Prompt Examples — Advanced (chained operations)
-
-```
-Connect to my M5SHARK, check the battery, scan for nearby Wi-Fi, and tell me the top 5 strongest networks
-```
-
-```
-Do a full site survey: scan Wi-Fi, scan Bluetooth, check GPS, analyze channels, then give me a summary report
-```
-
-```
-Monitor for deauthentication attacks for 30 seconds and tell me if anyone is trying to kick devices off the network
-```
-
-```
-I'm doing a security assessment. Connect to the device, survey the area (Wi-Fi + Bluetooth), identify all open networks and potential rogue APs, then give me a threat report
+├── m5shark.ino            setup / loop, boot trace, splash
+├── configs.h              pin map, display geometry, feature flags, version
+├── MenuFunctions.cpp/.h   menu system, tile grid, dashboards, touch
+├── SharkLab.cpp/.h        Shark Lab + App Hacking tools (R156-R158)
+├── WiFiScan.cpp/.h        Wi-Fi scanning, sniffers, attacks, wardrive
+├── SharkTheme.cpp/.h      4-theme engine (saved in NVS)
+├── SharkProfileSprites.h  shark pet and profile sprites (packed 2-bit)
+├── SharkUI.cpp/.h         boot splash and idle wallpaper
+├── SharkWeb.cpp/.h        Web Control access point and dashboard
+├── SharkPrank.cpp/.h      Wi-Fi and BLE prank suite
+├── SharkGames.cpp/.h      games
+├── SharkChameleon.cpp/.h  Chameleon Ultra BLE remote
+├── BadUsb.cpp/.h          BLE BadUSB suite and Ducky engine
+├── SharkIceNav.cpp/.h     GPS navigation radar
+├── Display.cpp/.h         display and touch primitives
+├── CommandLine.cpp/.h     serial CLI
+├── GpsInterface.cpp/.h    GPS UART and signal meter
+└── SDInterface.cpp/.h     SD card and firmware update
+mcp-server/                AI control server (61 tools)
+tools/tft_espi_c5/         TFT_eSPI patch for the ESP32-C5
+hardware/                  3D-printable case
 ```
 
 ![divider](assets/10-ascii-divider.gif)
@@ -446,14 +439,17 @@ I'm doing a security assessment. Connect to the device, survey the area (Wi-Fi +
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Boot-loops on splash (R117/R118 era) | Bad BLE library linked at build | Flash R151 (full flash) |
-| BLUETOOTH LOCKED notice | BLE init crashed once; guard engaged | Auto-recovers after 5 clean boots |
-| Flash won't connect | Auto-reset missed bootloader | Hold BOOT, tap RESET, release after 2 s |
-| Write interrupted | USB dropout mid-write | Run same command again |
-| Screen dark after flash | Chip waiting for reset | Press RESET once |
-| GPS stays NO FIX / NO ANT | Antenna circuit open or weak sky view | Reseat antenna; watch SIGNALS/BEST dB outdoors |
-| Wardrive logs 0,0 coords | No GPS fix yet (by design) | Coords fill in once receiver locks |
-| Old-style screen flashes | Pre-R132 firmware | Update to R151 |
+| Blank or white screen after a self-built flash | TFT_eSPI not patched for the C5 | Build with `build-shark-v8-mac.sh`, or run `tools/tft_espi_c5/patch_tft_espi_c5.py` on your TFT_eSPI |
+| Hangs at `[BOOT] 02 display init` | Partly patched TFT_eSPI | Run the patch script again and rebuild |
+| App Hacking / LAN tools say NOT ON WIFI | Not joined to a network | WiFi → General → Join WiFi |
+| A web tool says NO ANSWER | No web app on the target | Pick a target in Web App Finder |
+| TLS Inspector shows no expiry verdict | Device clock not set | Join Wi-Fi with internet (NTP) or get a GPS fix |
+| BLUETOOTH LOCKED notice | BLE init crashed once and the guard engaged | Recovers by itself after 5 clean boots |
+| Flash won't connect | Auto-reset missed the bootloader | Hold BOOT, tap RESET, release after 2 s |
+| Write stops halfway | USB dropout | Run the same command again, or lower the baud |
+| Screen dark right after flashing | Chip waiting for reset | Press RESET once |
+| GPS stays NO FIX / NO ANT | Antenna open or no sky view | Reseat the antenna; watch BEST dB outdoors |
+| Wardrive logs 0,0 coordinates | No GPS fix yet (by design) | Coordinates fill in after lock |
 
 ![divider](assets/10-ascii-divider.gif)
 
@@ -461,24 +457,26 @@ I'm doing a security assessment. Connect to the device, survey the area (Wi-Fi +
 
 ![Version History](assets/version-history.png)
 
-Key milestones:
-- **R119** — splash boot-loop fixed (BLE crash guard)
-- **R151** — MCP USB control (58 AI tools, full device control from Claude)
-- **R120-121** — BadUSB suite + control fixes
-- **R122** — Wardrive SHARK dashboard
-- **R126** — Wardrive works without GPS fix
-- **R128** — MAC Monitor dashboard
-- **R129** — SSID Generator
-- **R132** — no legacy UI flash on any tool
-- **R134** — 40 MHz display (2× speed)
-- **R138** — GPS Tracker + bigger OTA slots (3.6 MB)
-- **R141** — GPS BEST dB signal meter
-- **R142** — Scan AP active survey
-- **R143** — Matrix green default theme
-- **R144-151** — Chameleon Ultra remote (auto-connect, NUS, emulation)
-- **R153** — Games + AI game creation via MCP (62 tools)
-- **R154** — stability fixes: BLE spam null-pointer (PR #1 + follow-ups), snake stack/food, reaction BACK
-- **R155** — Games menu no longer blinks (draw once, repaint only after a game exits)
+- **R158**: App Hacking menu (Web App Finder, API Exposure Scan, Security Headers, Exposed Services, TLS Inspector, LAN Camera Finder, Router/UPnP Audit). Pet sprites packed to 2-bit (688 KB freed). Mac build auto-patches TFT_eSPI for the C5.
+- **R157**: Shark Guard all-in-one monitor; Evil Twin Watch, Hidden Cam Finder, DNS/MITM Check, New Device Alert, Tracker Watch, BLE Spam Detect.
+- **R156**: Shark Lab: Zigbee/Thread sniffer, LAN Discovery, WiFi Audit, Rogue DHCP, ARP Guard, BLE GATT Explorer.
+- **R155**: Games menu no longer blinks.
+- **R154**: Stability fixes (BLE spam null pointer, snake game).
+- **R153**: Games and AI game creation over MCP.
+- **R151**: MCP USB control from AI assistants.
+- **R144–R151**: Chameleon Ultra remote (auto-connect, emulation).
+- **R143**: Matrix green default theme.
+- **R142**: Scan AP active survey.
+- **R141**: GPS BEST dB signal meter.
+- **R138**: GPS Tracker and bigger 3.6 MB OTA slots.
+- **R134**: 40 MHz display (twice as fast).
+- **R132**: No legacy UI flash on any tool.
+- **R129**: SSID Generator.
+- **R128**: MAC Monitor dashboard.
+- **R126**: Wardrive works without a GPS fix.
+- **R122**: Wardrive dashboard.
+- **R120–R121**: BadUSB suite.
+- **R119**: Splash boot-loop fixed (BLE crash guard).
 
 ![divider](assets/10-ascii-divider.gif)
 
@@ -486,10 +484,10 @@ Key milestones:
 
 ![Legal](assets/legal.png)
 
-![Footer](assets/08-footer.png)
-
 Licensed under GPL-3.0. See [LICENSE](LICENSE).
 
-**Authorized testing only.** Use this firmware only on networks, devices, and systems you own or are explicitly permitted to test. You are responsible for complying with the laws that apply where you operate it.
+**Authorized testing only.** Use this firmware only on networks, devices, apps and systems you own or have explicit written permission to test. The App Hacking tools only read, but scanning other people's networks can still be illegal where you live. You are responsible for following the laws where you use it.
+
+![Footer](assets/08-footer.png)
 
 [Get M5SHARK](https://m5shark.com/products/m5shark-marauder-v8)

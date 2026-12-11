@@ -178,158 +178,158 @@
       return shark_theme == &shark_themes[2];
     }
 
-    const uint16_t* sharkPetFrame(SharkPetState state, uint8_t frame) {
-      static const uint16_t* const idle[4] = {
+    const uint8_t* sharkPetFrame(SharkPetState state, uint8_t frame) {
+      static const uint8_t* const idle[4] = {
         SHARK_PET_IDLE_FRAME_0,
         SHARK_PET_IDLE_FRAME_1,
         SHARK_PET_IDLE_FRAME_2,
         SHARK_PET_IDLE_FRAME_3
       };
-      static const uint16_t* const swim[4] = {
+      static const uint8_t* const swim[4] = {
         SHARK_PET_SWIM_FRAME_0,
         SHARK_PET_SWIM_FRAME_1,
         SHARK_PET_SWIM_FRAME_2,
         SHARK_PET_SWIM_FRAME_3
       };
-      static const uint16_t* const curious[4] = {
+      static const uint8_t* const curious[4] = {
         SHARK_PET_CURIOUS_FRAME_0,
         SHARK_PET_CURIOUS_FRAME_1,
         SHARK_PET_CURIOUS_FRAME_2,
         SHARK_PET_CURIOUS_FRAME_3
       };
-      static const uint16_t* const happy[4] = {
+      static const uint8_t* const happy[4] = {
         SHARK_PET_HAPPY_FRAME_0,
         SHARK_PET_HAPPY_FRAME_1,
         SHARK_PET_HAPPY_FRAME_2,
         SHARK_PET_HAPPY_FRAME_3
       };
-      static const uint16_t* const sleep[4] = {
+      static const uint8_t* const sleep[4] = {
         SHARK_PET_SLEEP_FRAME_0,
         SHARK_PET_SLEEP_FRAME_1,
         SHARK_PET_SLEEP_FRAME_2,
         SHARK_PET_SLEEP_FRAME_3
       };
-      static const uint16_t* const scan[4] = {
+      static const uint8_t* const scan[4] = {
         SHARK_PET_SCAN_FRAME_0,
         SHARK_PET_SCAN_FRAME_1,
         SHARK_PET_SCAN_FRAME_2,
         SHARK_PET_SCAN_FRAME_3
       };
-      static const uint16_t* const alert[4] = {
+      static const uint8_t* const alert[4] = {
         SHARK_PET_ALERT_FRAME_0,
         SHARK_PET_ALERT_FRAME_1,
         SHARK_PET_ALERT_FRAME_2,
         SHARK_PET_ALERT_FRAME_3
       };
-      static const uint16_t* const hungry[4] = {
+      static const uint8_t* const hungry[4] = {
         SHARK_PET_HUNGRY_FRAME_0,
         SHARK_PET_HUNGRY_FRAME_1,
         SHARK_PET_HUNGRY_FRAME_2,
         SHARK_PET_HUNGRY_FRAME_3
       };
-      static const uint16_t* const sad[4] = {
+      static const uint8_t* const sad[4] = {
         SHARK_PET_SAD_FRAME_0,
         SHARK_PET_SAD_FRAME_1,
         SHARK_PET_SAD_FRAME_2,
         SHARK_PET_SAD_FRAME_3
       };
-      static const uint16_t* const grumpy[4] = {
+      static const uint8_t* const grumpy[4] = {
         SHARK_PET_GRUMPY_FRAME_0,
         SHARK_PET_GRUMPY_FRAME_1,
         SHARK_PET_GRUMPY_FRAME_2,
         SHARK_PET_GRUMPY_FRAME_3
       };
-      static const uint16_t* const affection[4] = {
+      static const uint8_t* const affection[4] = {
         SHARK_PET_AFFECTION_FRAME_0,
         SHARK_PET_AFFECTION_FRAME_1,
         SHARK_PET_AFFECTION_FRAME_2,
         SHARK_PET_AFFECTION_FRAME_3
       };
-      static const uint16_t* const level_up[4] = {
+      static const uint8_t* const level_up[4] = {
         SHARK_PET_LEVEL_UP_FRAME_0,
         SHARK_PET_LEVEL_UP_FRAME_1,
         SHARK_PET_LEVEL_UP_FRAME_2,
         SHARK_PET_LEVEL_UP_FRAME_3
       };
 
-      static const uint16_t* const spider_idle[4] = {
+      static const uint8_t* const spider_idle[4] = {
         SHARK_SPIDER_PET_IDLE_FRAME_0,
         SHARK_SPIDER_PET_IDLE_FRAME_1,
         SHARK_SPIDER_PET_IDLE_FRAME_2,
         SHARK_SPIDER_PET_IDLE_FRAME_3
       };
-      static const uint16_t* const spider_swim[4] = {
+      static const uint8_t* const spider_swim[4] = {
         SHARK_SPIDER_PET_SWIM_FRAME_0,
         SHARK_SPIDER_PET_SWIM_FRAME_1,
         SHARK_SPIDER_PET_SWIM_FRAME_2,
         SHARK_SPIDER_PET_SWIM_FRAME_3
       };
-      static const uint16_t* const spider_curious[4] = {
+      static const uint8_t* const spider_curious[4] = {
         SHARK_SPIDER_PET_CURIOUS_FRAME_0,
         SHARK_SPIDER_PET_CURIOUS_FRAME_1,
         SHARK_SPIDER_PET_CURIOUS_FRAME_2,
         SHARK_SPIDER_PET_CURIOUS_FRAME_3
       };
-      static const uint16_t* const spider_happy[4] = {
+      static const uint8_t* const spider_happy[4] = {
         SHARK_SPIDER_PET_HAPPY_FRAME_0,
         SHARK_SPIDER_PET_HAPPY_FRAME_1,
         SHARK_SPIDER_PET_HAPPY_FRAME_2,
         SHARK_SPIDER_PET_HAPPY_FRAME_3
       };
-      static const uint16_t* const spider_sleep[4] = {
+      static const uint8_t* const spider_sleep[4] = {
         SHARK_SPIDER_PET_SLEEP_FRAME_0,
         SHARK_SPIDER_PET_SLEEP_FRAME_1,
         SHARK_SPIDER_PET_SLEEP_FRAME_2,
         SHARK_SPIDER_PET_SLEEP_FRAME_3
       };
-      static const uint16_t* const spider_scan[4] = {
+      static const uint8_t* const spider_scan[4] = {
         SHARK_SPIDER_PET_SCAN_FRAME_0,
         SHARK_SPIDER_PET_SCAN_FRAME_1,
         SHARK_SPIDER_PET_SCAN_FRAME_2,
         SHARK_SPIDER_PET_SCAN_FRAME_3
       };
-      static const uint16_t* const spider_alert[4] = {
+      static const uint8_t* const spider_alert[4] = {
         SHARK_SPIDER_PET_ALERT_FRAME_0,
         SHARK_SPIDER_PET_ALERT_FRAME_1,
         SHARK_SPIDER_PET_ALERT_FRAME_2,
         SHARK_SPIDER_PET_ALERT_FRAME_3
       };
-      static const uint16_t* const spider_hungry[4] = {
+      static const uint8_t* const spider_hungry[4] = {
         SHARK_SPIDER_PET_HUNGRY_FRAME_0,
         SHARK_SPIDER_PET_HUNGRY_FRAME_1,
         SHARK_SPIDER_PET_HUNGRY_FRAME_2,
         SHARK_SPIDER_PET_HUNGRY_FRAME_3
       };
-      static const uint16_t* const spider_sad[4] = {
+      static const uint8_t* const spider_sad[4] = {
         SHARK_SPIDER_PET_SAD_FRAME_0,
         SHARK_SPIDER_PET_SAD_FRAME_1,
         SHARK_SPIDER_PET_SAD_FRAME_2,
         SHARK_SPIDER_PET_SAD_FRAME_3
       };
-      static const uint16_t* const spider_grumpy[4] = {
+      static const uint8_t* const spider_grumpy[4] = {
         SHARK_SPIDER_PET_GRUMPY_FRAME_0,
         SHARK_SPIDER_PET_GRUMPY_FRAME_1,
         SHARK_SPIDER_PET_GRUMPY_FRAME_2,
         SHARK_SPIDER_PET_GRUMPY_FRAME_3
       };
-      static const uint16_t* const spider_affection[4] = {
+      static const uint8_t* const spider_affection[4] = {
         SHARK_SPIDER_PET_AFFECTION_FRAME_0,
         SHARK_SPIDER_PET_AFFECTION_FRAME_1,
         SHARK_SPIDER_PET_AFFECTION_FRAME_2,
         SHARK_SPIDER_PET_AFFECTION_FRAME_3
       };
-      static const uint16_t* const spider_level_up[4] = {
+      static const uint8_t* const spider_level_up[4] = {
         SHARK_SPIDER_PET_LEVEL_UP_FRAME_0,
         SHARK_SPIDER_PET_LEVEL_UP_FRAME_1,
         SHARK_SPIDER_PET_LEVEL_UP_FRAME_2,
         SHARK_SPIDER_PET_LEVEL_UP_FRAME_3
       };
 
-      static const uint16_t* const* const modes[SHARK_PET_STATE_COUNT] = {
+      static const uint8_t* const* const modes[SHARK_PET_STATE_COUNT] = {
         idle, swim, curious, happy, sleep, scan,
         alert, hungry, sad, grumpy, affection, level_up
       };
-      static const uint16_t* const* const spider_modes[SHARK_PET_STATE_COUNT] = {
+      static const uint8_t* const* const spider_modes[SHARK_PET_STATE_COUNT] = {
         spider_idle, spider_swim, spider_curious, spider_happy,
         spider_sleep, spider_scan, spider_alert, spider_hungry,
         spider_sad, spider_grumpy, spider_affection, spider_level_up
@@ -560,8 +560,9 @@
             tft, x, y, 64, 64, sharkCyber2077PetFrame(state, frame), background,
             shark_theme->mark_c, WD_CYAN);
       } else {
-        sharkPushThemedProfileSprite(
-            tft, x, y, 64, 64, sharkPetFrame(state, frame), background);
+        sharkPushThemedPackedProfileSprite(
+            tft, x, y, 64, 64, sharkPetFrame(state, frame), background,
+            WD_CYAN_SOFT, WD_CYAN);
       }
     }
   }
@@ -9770,6 +9771,7 @@ void MenuFunctions::RunSetup()
     wifiPrankMenu.list = new LinkedList<MenuNode>();
     btPrankMenu.list = new LinkedList<MenuNode>();
     sharkLabMenu.list = new LinkedList<MenuNode>();   // Shark Lab (R156)
+    appHackMenu.list = new LinkedList<MenuNode>();    // App Hacking (R158)
   #endif
   wifiScannerMenu.list = new LinkedList<MenuNode>();
   wifiAttackMenu.list = new LinkedList<MenuNode>();
@@ -9904,6 +9906,9 @@ void MenuFunctions::RunSetup()
     this->addNodes(&mainMenu, "Shark Lab", TFTMAGENTA, SCANNERS, [this]() {
       this->changeMenu(&sharkLabMenu, true);
     });
+    this->addNodes(&mainMenu, "App Hacking", TFTRED, SCANNERS, [this]() {
+      this->changeMenu(&appHackMenu, true);
+    });
   #endif
   this->addNodes(&mainMenu, text_table1[7], TFTGREEN, WIFI, [this]() {
     #ifdef MARAUDER_V8
@@ -10026,6 +10031,35 @@ void MenuFunctions::RunSetup()
         shark_lab_obj.bleSpamDetect(); this->changeMenu(&sharkLabMenu, true);
       });
     #endif
+
+    // App Hacking (R158): recon for web apps and services on the joined LAN.
+    // Web App Finder sets the target the other web tools use.
+    appHackMenu.name = "App Hacking";
+    appHackMenu.parentMenu = &mainMenu;
+    this->addNodes(&appHackMenu, text09, TFTLIGHTGREY, 0, [this]() {
+      this->changeMenu(appHackMenu.parentMenu, true);
+    });
+    this->addNodes(&appHackMenu, "Web App Finder", TFTCYAN, WIFI, [this]() {
+      shark_lab_obj.webAppFinder(); this->changeMenu(&appHackMenu, true);
+    });
+    this->addNodes(&appHackMenu, "API Exposure Scan", TFTRED, SCANNERS, [this]() {
+      shark_lab_obj.apiExposure(); this->changeMenu(&appHackMenu, true);
+    });
+    this->addNodes(&appHackMenu, "Security Headers", TFTYELLOW, SCANNERS, [this]() {
+      shark_lab_obj.headerAudit(); this->changeMenu(&appHackMenu, true);
+    });
+    this->addNodes(&appHackMenu, "Exposed Services", TFTORANGE, WIFI, [this]() {
+      shark_lab_obj.exposedServices(); this->changeMenu(&appHackMenu, true);
+    });
+    this->addNodes(&appHackMenu, "LAN Camera Finder", TFTRED, WIFI, [this]() {
+      shark_lab_obj.lanCamFinder(); this->changeMenu(&appHackMenu, true);
+    });
+    this->addNodes(&appHackMenu, "TLS Inspector", TFTGREEN, SCANNERS, [this]() {
+      shark_lab_obj.tlsInspect(); this->changeMenu(&appHackMenu, true);
+    });
+    this->addNodes(&appHackMenu, "Router/UPnP Audit", TFTMAGENTA, WIFI, [this]() {
+      shark_lab_obj.routerAudit(); this->changeMenu(&appHackMenu, true);
+    });
 
     wifiPrankMenu.name = "WiFi Pranks";
     wifiPrankMenu.parentMenu = &prankMenu;

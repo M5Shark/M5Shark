@@ -28,6 +28,21 @@
 //   newDeviceAlert() ARP-sweeps the /24 and alarms when a new MAC joins
 //   sharkGuard()     all detectors at once (deauth, beacon spam, evil twin,
 //                    pwnagotchi, BLE spam, trackers) in one threat feed
+//
+// R158 App Hacking (recon for networks you own or may test; read-only):
+//   webAppFinder()   web apps on the /24 (server, title); tap one = target
+//   apiExposure()    leaked files / open APIs on the target (.env, .git,
+//                    Swagger, actuator, phpinfo...), catch-all aware
+//   headerAudit()    HTTPS/HSTS, CSP, clickjacking, nosniff, version leaks,
+//                    cookie flags, CORS on the target
+//   exposedServices() ADB, Redis, MQTT, Docker, Elastic, memcached... open to
+//                    anyone on the LAN, with harmless protocol probes
+//   tlsInspect()     target certificate: subject, issuer, self-signed,
+//                    validity, key size, signature hash
+//   lanCamFinder()   IP cameras / NVRs: ONVIF discovery, RTSP + web brand
+//                    signatures, flags RTSP streams open without a password
+//   routerAudit()    UPnP gateway: WAN IP + port forwards apps opened, and
+//                    Telnet / FTP / HTTP-only admin on the router
 
 class SharkLab {
   public:
@@ -41,6 +56,13 @@ class SharkLab {
     void dnsCheck();
     void newDeviceAlert();
     void sharkGuard();
+    void webAppFinder();
+    void apiExposure();
+    void headerAudit();
+    void exposedServices();
+    void tlsInspect();
+    void lanCamFinder();
+    void routerAudit();
     #if defined(HAS_BT)
       void gattExplorer();
       void trackerWatch();

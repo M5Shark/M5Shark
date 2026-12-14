@@ -7,6 +7,9 @@
 !LICENSE
 !arduino-cli-esp32-3.3.4.yaml
 !build-shark-v8.ps1
+!build-shark-v8-mac.sh
+!tools/
+!tools/**
 !m5shark-r150-readme-banner.gif
 !assets/
 !assets/**

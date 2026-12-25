@@ -11,6 +11,8 @@
   #include "SharkUI.h"
   #include "SharkPrank.h"
   #include "SharkLab.h"
+  #include "SharkSense.h"
+  #include "SharkSenseView.h"
   #include "SharkProfile.h"
   #include "SharkProfileSprites.h"
   #include <Preferences.h>
@@ -1565,12 +1567,24 @@ void MenuFunctions::profileScreen() {
 // starts RuView on a successful join. Either way the user ends up in RuView
 // without ever seeing a dead "JOIN WIFI FIRST" screen.
 void MenuFunctions::startRuView() {
+  sense_after_join = -1;
   if (WiFi.status() == WL_CONNECTED) {
     display_obj.clearScreen();
     this->drawStatusBar();
     wifi_scan_obj.StartScan(SHARK_RUVIEW_CSI, TFT_GREEN);
     return;
   }
+  this->buildRuViewConnect();
+}
+
+// Wi-Fi Sensing uses the same picker, then opens the chosen view.
+void MenuFunctions::startWifiSense(uint8_t view) {
+  if (WiFi.status() == WL_CONNECTED) {
+    shark_sense_obj.run(view);
+    this->changeMenu(&wifiSenseMenu, true);
+    return;
+  }
+  sense_after_join = view;
   this->buildRuViewConnect();
 }
 
@@ -1582,6 +1596,11 @@ void MenuFunctions::ruViewJoinAndRun(const String& ssid, const String& password)
   display_obj.showCenterText(String("Connecting to " + ssid).c_str(), TFT_HEIGHT / 2, true);
 
   if (wifi_scan_obj.joinWiFi(ssid, password, false) && WiFi.status() == WL_CONNECTED) {
+    if (sense_after_join >= 0) {
+      shark_sense_obj.run(sense_after_join);
+      this->changeMenu(&wifiSenseMenu, true);
+      return;
+    }
     display_obj.clearScreen();
     this->drawStatusBar();
     wifi_scan_obj.StartScan(SHARK_RUVIEW_CSI, TFT_GREEN);
@@ -1606,10 +1625,11 @@ void MenuFunctions::buildRuViewConnect() {
   WiFi.disconnect(false);
   int found = WiFi.scanNetworks();
 
-  ruviewMenu.parentMenu = &sharkDefenseMenu;
+  ruviewMenu.parentMenu = sense_after_join >= 0 ? &wifiSenseMenu : &sharkDefenseMenu;
+  ruviewMenu.name = sense_after_join >= 0 ? "Sensing // Connect" : "RuView // Connect";
   ruviewMenu.list->clear();
   this->addNodes(&ruviewMenu, text09, TFTLIGHTGREY, 0, [this]() {
-    this->changeMenu(&sharkDefenseMenu, true);
+    this->changeMenu(ruviewMenu.parentMenu, true);
   });
   this->addNodes(&ruviewMenu, "Rescan", TFTCYAN, SCANNERS, [this]() {
     this->buildRuViewConnect();
@@ -9771,6 +9791,7 @@ void MenuFunctions::RunSetup()
     wifiPrankMenu.list = new LinkedList<MenuNode>();
     btPrankMenu.list = new LinkedList<MenuNode>();
     sharkLabMenu.list = new LinkedList<MenuNode>();   // Shark Lab (R156)
+    wifiSenseMenu.list = new LinkedList<MenuNode>();  // Wi-Fi Sensing
     appHackMenu.list = new LinkedList<MenuNode>();    // App Hacking (R158)
   #endif
   wifiScannerMenu.list = new LinkedList<MenuNode>();
@@ -9903,6 +9924,9 @@ void MenuFunctions::RunSetup()
     this->changeMenu(&sharkDefenseMenu, true);
   });
   #ifdef MARAUDER_V8
+    this->addNodes(&mainMenu, "WiFi Sensing", TFTCYAN, WIFI, [this]() {
+      this->changeMenu(&wifiSenseMenu, true);
+    });
     this->addNodes(&mainMenu, "Shark Lab", TFTMAGENTA, SCANNERS, [this]() {
       this->changeMenu(&sharkLabMenu, true);
     });
@@ -10031,6 +10055,28 @@ void MenuFunctions::RunSetup()
         shark_lab_obj.bleSpamDetect(); this->changeMenu(&sharkLabMenu, true);
       });
     #endif
+
+    // Wi-Fi Sensing: movement and breathing from the joined router's signal.
+    wifiSenseMenu.name = "WiFi Sensing";
+    wifiSenseMenu.parentMenu = &mainMenu;
+    this->addNodes(&wifiSenseMenu, text09, TFTLIGHTGREY, 0, [this]() {
+      this->changeMenu(wifiSenseMenu.parentMenu, true);
+    });
+    this->addNodes(&wifiSenseMenu, "WiFi Body", TFTCYAN, SCANNERS, [this]() {
+      this->startWifiSense(sense::V_BODY);
+    });
+    this->addNodes(&wifiSenseMenu, "Breathing", TFTGREEN, SCANNERS, [this]() {
+      this->startWifiSense(sense::V_BREATH);
+    });
+    this->addNodes(&wifiSenseMenu, "CSI Waves", TFTCYAN, PACKET_MONITOR, [this]() {
+      this->startWifiSense(sense::V_WAVES);
+    });
+    this->addNodes(&wifiSenseMenu, "CSI Heatmap", TFTORANGE, PACKET_MONITOR, [this]() {
+      this->startWifiSense(sense::V_HEAT);
+    });
+    this->addNodes(&wifiSenseMenu, "Subcarriers", TFTGREEN, PACKET_MONITOR, [this]() {
+      this->startWifiSense(sense::V_BARS);
+    });
 
     // App Hacking (R158): recon for web apps and services on the joined LAN.
     // Web App Finder sets the target the other web tools use.

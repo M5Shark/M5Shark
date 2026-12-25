@@ -416,6 +416,7 @@ class MenuFunctions
       Menu wifiPrankMenu;    // WiFi pranks submenu
       Menu btPrankMenu;      // Bluetooth pranks submenu
       Menu sharkLabMenu;     // Shark Lab (R156): Zigbee/Thread, LAN + BLE tools
+      Menu wifiSenseMenu;    // Wi-Fi Sensing: motion + breathing from CSI
       Menu appHackMenu;      // App Hacking (R158): web/app recon on the joined LAN
     #endif
     Menu wifiScannerMenu;
@@ -575,6 +576,8 @@ class MenuFunctions
       void profileScreen();
       void markActiveTheme();
       void startRuView();          // connect if needed, then run RuView CSI
+      void startWifiSense(uint8_t view);   // connect if needed, then run Wi-Fi Sensing
+      int8_t sense_after_join = -1;        // sense::View to open after the picker, -1 = RuView
       void buildRuViewConnect();   // scan APs and show the in-place picker
       void ruViewJoinAndRun(const String& ssid, const String& password);
       void startWebTool(int mode); // launch a scan requested from Web Control

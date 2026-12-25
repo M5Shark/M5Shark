@@ -24,6 +24,7 @@ M5SHARK is a hand-held wireless security tool built on the ESP32-C5. It runs the
 
 - [Hardware](#hardware)
 - [Main menu](#main-menu)
+- [WiFi Sensing (in development)](#wifi-sensing-in-development)
 - [App Hacking (R158)](#app-hacking-r158)
 - [Shark Lab](#shark-lab)
 - [Cyber Defense](#cyber-defense)
@@ -73,6 +74,7 @@ The home screen is a 2-column grid of tiles with PREV / NEXT paging.
 | Tile | What's inside |
 |---|---|
 | **Cyber Defense** | Detectors and monitors: deauth, evil twin, Pineapple, trackers, skimmers, spectrum, handshakes, session report |
+| **WiFi Sensing** | Notices movement and breathing from Wi-Fi signal changes: WiFi Body, Breathing and three live signal views (in development) |
 | **Shark Lab** | Shark Guard all-in-one monitor plus 12 recon and defense tools (Zigbee, LAN, DNS, BLE GATT…) |
 | **App Hacking** | 7 tools for web apps, APIs, exposed services, TLS, cameras and the router (new in R158) |
 | **WiFi** | Scanners, sniffers, attacks, wardrive, Join WiFi, SSID generator |
@@ -85,6 +87,43 @@ The home screen is a 2-column grid of tiles with PREV / NEXT paging.
 | **Prank** | Harmless Wi-Fi and BLE pranks |
 | **Games** | Built-in games |
 | **Reboot** | Restart the device |
+
+![divider](assets/10-ascii-divider.gif)
+
+## WiFi Sensing (in development)
+
+Main menu → **WiFi Sensing**. Uses Wi-Fi CSI (channel state information) to notice people without a camera. A body in the room changes how the router's signal arrives, and the ESP32-C5 measures that on 52 subcarriers, about 20 times a second. If you are not on Wi-Fi yet, a network picker opens first.
+
+![WiFi Sensing views, drawn from simulated signals](assets/wifi-sensing-views.png)
+
+*Screens drawn by the firmware's own code from simulated signals.*
+
+| View | What it shows |
+|---|---|
+| **WiFi Body** | A 3D figure that stands, shifts or walks with the motion detected, as MESH, SKELETON or POINTS. The floor ripples with the live signal. |
+| **Breathing** | Breaths per minute (6 to 36) when one person sits still, after about 25 seconds. 3D shows the rhythm on every subcarrier. |
+| **3D Waves** | The change on all 52 subcarriers over the last 3 seconds as a moving 3D surface. |
+| **3D Heatmap** | The same surface, solid and coloured by how strong the change is. |
+| **3D Subcarriers** | Strength of the subcarriers now against their average, as 3D columns. |
+
+Drag any 3D view to turn it. All but WiFi Body also have a **FLAT** version.
+
+**Signal analysis** under the wave views:
+
+| Value | Meaning |
+|---|---|
+| **MOVING FOR / QUIET FOR** | How long the current state has lasted |
+| **CHANGE** | SLOW, MEDIUM or FAST: how different each measurement is from the one before. This is not a speed in m/s. |
+| **SPREAD** | Share of the 52 subcarriers being disturbed |
+| **TOP TONE** | The subcarrier that changes most |
+
+**How to use it:** put the device down with the area between it and the router clear, and let it learn the room for 10 seconds. **RELEARN** starts that again, **VIEW** switches screens.
+
+**What it can't do:** with one antenna it can't tell where someone is, how many people there are, their speed or their real pose. The figure shows the *kind* of motion only. Someone who keeps very still can be missed, and pets, fans and doors count as movement. The breathing rate is an estimate, not a medical reading.
+
+Nothing is saved or sent. Use it only in your own space, with the people there knowing about it.
+
+The signal maths can be tested on a computer with [`tools/wifi_sense_test/run.sh`](tools/wifi_sense_test/run.sh).
 
 ![divider](assets/10-ascii-divider.gif)
 
@@ -412,6 +451,7 @@ m5shark/
 ├── configs.h              pin map, display geometry, feature flags, version
 ├── MenuFunctions.cpp/.h   menu system, tile grid, dashboards, touch
 ├── SharkLab.cpp/.h        Shark Lab + App Hacking tools (R156-R158)
+├── SharkSense.cpp/.h      WiFi Sensing (SharkSenseCore.h = maths, SharkSenseView.h = screens)
 ├── WiFiScan.cpp/.h        Wi-Fi scanning, sniffers, attacks, wardrive
 ├── SharkTheme.cpp/.h      4-theme engine (saved in NVS)
 ├── SharkProfileSprites.h  shark pet and profile sprites (packed 2-bit)

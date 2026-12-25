@@ -13,6 +13,7 @@
   #define SHARK_BANNER_FILL color
 #endif
 
+#include "SharkSenseCore.h"
 static portMUX_TYPE shark_ruview_csi_mux = portMUX_INITIALIZER_UNLOCKED;
 static portMUX_TYPE shark_wifi_passive_ui_mux = portMUX_INITIALIZER_UNLOCKED;
 // The promiscuous callback runs in the Wi-Fi driver task while the dashboard
@@ -8864,11 +8865,11 @@ String WiFiScan::checkEmptyProbe(String essid) {
 void WiFiScan::resetRuViewCSI() {
   portENTER_CRITICAL(&shark_ruview_csi_mux);
   ruview_window_frames = 0;
-  ruview_window_power_sum = 0;
-  ruview_window_power_sq_sum = 0;
+  ruview_window_change_sum = 0;
   ruview_window_rssi_sum = 0;
   portEXIT_CRITICAL(&shark_ruview_csi_mux);
 
+  ruview_has_shape = false;
   ruview_total_frames = 0;
   ruview_started_ms = millis();
   ruview_last_sample_ms = ruview_started_ms;
@@ -8899,26 +8900,28 @@ void WiFiScan::ruviewCSICallback(void* ctx, wifi_csi_info_t* data) {
   if (memcmp(self->ruview_bssid, data->mac, sizeof(self->ruview_bssid)) != 0)
     return;
 
-  uint16_t offset = data->first_word_invalid ? 4 : 0;
-  if (offset >= data->len)
+  // Only the shape across the subcarriers is compared, from one frame to the
+  // next: total power also moves with the receiver's own gain control.
+  uint16_t shape[sense::SUBS];
+  #if defined(CONFIG_SOC_WIFI_MAC_VERSION_NUM) && CONFIG_SOC_WIFI_MAC_VERSION_NUM == 3
+    // acquire_csi_force_lltf is on (see RunRuViewCSI): 12-bit values.
+    if (!sense::decodeLltf12(data->buf, data->len, data->first_word_invalid, shape))
+      return;
+  #else
+    if (!sense::decode8(data->buf, data->len, data->first_word_invalid, shape))
+      return;
+  #endif
+  static_assert(sizeof(shape) == sizeof(self->ruview_shape), "ruview_shape size");
+  const uint32_t change = self->ruview_has_shape ? sense::shapeDiff2(shape, self->ruview_shape) : 0;
+  const bool first = !self->ruview_has_shape;
+  memcpy(self->ruview_shape, shape, sizeof(shape));
+  self->ruview_has_shape = true;
+  if (first)
     return;
 
-  uint64_t power_sum = 0;
-  uint32_t pair_count = 0;
-  for (uint16_t i = offset; i + 1 < data->len; i += 2) {
-    int32_t imaginary = data->buf[i];
-    int32_t real = data->buf[i + 1];
-    power_sum += static_cast<uint32_t>((imaginary * imaginary) + (real * real));
-    pair_count++;
-  }
-  if (pair_count == 0)
-    return;
-
-  uint32_t mean_power = static_cast<uint32_t>(power_sum / pair_count);
   portENTER_CRITICAL(&shark_ruview_csi_mux);
   self->ruview_window_frames++;
-  self->ruview_window_power_sum += mean_power;
-  self->ruview_window_power_sq_sum += static_cast<uint64_t>(mean_power) * mean_power;
+  self->ruview_window_change_sum += change;
   self->ruview_window_rssi_sum += data->rx_ctrl.rssi;
   portEXIT_CRITICAL(&shark_ruview_csi_mux);
 }
@@ -9026,17 +9029,14 @@ void WiFiScan::updateRuViewCSI(uint32_t currentTime) {
   ruview_last_sample_ms = currentTime;
 
   uint32_t frames = 0;
-  uint64_t power_sum = 0;
-  uint64_t power_sq_sum = 0;
+  uint64_t change_sum = 0;
   int32_t rssi_sum = 0;
   portENTER_CRITICAL(&shark_ruview_csi_mux);
   frames = ruview_window_frames;
-  power_sum = ruview_window_power_sum;
-  power_sq_sum = ruview_window_power_sq_sum;
+  change_sum = ruview_window_change_sum;
   rssi_sum = ruview_window_rssi_sum;
   ruview_window_frames = 0;
-  ruview_window_power_sum = 0;
-  ruview_window_power_sq_sum = 0;
+  ruview_window_change_sum = 0;
   ruview_window_rssi_sum = 0;
   portEXIT_CRITICAL(&shark_ruview_csi_mux);
 
@@ -9046,13 +9046,8 @@ void WiFiScan::updateRuViewCSI(uint32_t currentTime) {
     ruview_rssi = static_cast<int8_t>(rssi_sum / static_cast<int32_t>(frames));
 
   if (frames >= 2) {
-    double mean_power = static_cast<double>(power_sum) / frames;
-    double variance = (static_cast<double>(power_sq_sum) / frames) - (mean_power * mean_power);
-    if (variance < 0.0)
-      variance = 0.0;
-
-    // Coefficient of variation normalizes changes across different AP strengths.
-    ruview_energy = mean_power > 0.0 ? static_cast<float>((sqrt(variance) / mean_power) * 100.0) : 0.0f;
+    // Average change per frame, in percent of the signal.
+    ruview_energy = sqrtf(static_cast<float>(change_sum / frames)) * (100.0f / 1024.0f);
 
     if (!ruview_calibrated) {
       ruview_calibration_sum += ruview_energy;

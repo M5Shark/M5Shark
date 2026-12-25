@@ -1,7 +1,9 @@
 #pragma once
 // Just enough of TFT_eSPI's sprite to draw the real views into a picture,
 // using the library's own fonts 1 and 2.
+#include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -26,6 +28,19 @@ struct Canvas {
   }
   void fillCircle(int x, int y, int r, uint16_t c) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) if (i * i + j * j <= r * r + r / 2) drawPixel(x + i, y + j, c); }
   void drawCircle(int x, int y, int r, uint16_t c) { for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) { int d = i * i + j * j; if (d <= r * r + r / 2 && d > (r - 1) * (r - 1) + r / 2) drawPixel(x + i, y + j, c); } }
+  void fillTriangle(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t c) {
+    const int lo = std::min({y0, y1, y2}), hi = std::max({y0, y1, y2});
+    for (int y = lo; y <= hi; y++) {
+      int a = 1 << 20, b = -(1 << 20);
+      auto edge = [&](int xa, int ya, int xb, int yb) {
+        if (ya == yb) { if (y == ya) { a = std::min({a, xa, xb}); b = std::max({b, xa, xb}); } return; }
+        if (y < std::min(ya, yb) || y > std::max(ya, yb)) return;
+        const int x = xa + (xb - xa) * (y - ya) / (yb - ya); a = std::min(a, x); b = std::max(b, x);
+      };
+      edge(x0, y0, x1, y1); edge(x1, y1, x2, y2); edge(x2, y2, x0, y0);
+      if (b >= a) fillRect(a, y, b - a + 1, 1, c);
+    }
+  }
   void setTextDatum(int d) { datum = d; }
   void setTextSize(int s) { size = s; }
   void setTextColor(uint16_t f, uint16_t b) { fg = f; bg = b; }

@@ -100,11 +100,22 @@ Main menu → **WiFi Sensing**. Uses Wi-Fi CSI (channel state information) to no
 
 | View | What it shows |
 |---|---|
-| **WiFi Body** | A 3D figure that stands, shifts or walks with the motion detected, as MESH, SKELETON or POINTS. Drag to turn it. |
-| **Breathing** | Breaths per minute (6 to 36) when one person sits still, after about 25 seconds. |
-| **CSI Waves** | Live ripples across the 52 subcarriers. |
-| **CSI Heatmap** | The last few seconds of change, newest on top. |
-| **Subcarriers** | Strength of each subcarrier now against its average. |
+| **WiFi Body** | A 3D figure that stands, shifts or walks with the motion detected, as MESH, SKELETON or POINTS. The floor ripples with the live signal. |
+| **Breathing** | Breaths per minute (6 to 36) when one person sits still, after about 25 seconds. 3D shows the rhythm on every subcarrier. |
+| **3D Waves** | The change on all 52 subcarriers over the last 3 seconds as a moving 3D surface. |
+| **3D Heatmap** | The same surface, solid and coloured by how strong the change is. |
+| **3D Subcarriers** | Strength of the subcarriers now against their average, as 3D columns. |
+
+Drag any 3D view to turn it. All but WiFi Body also have a **FLAT** version.
+
+**Signal analysis** under the wave views:
+
+| Value | Meaning |
+|---|---|
+| **MOVING FOR / QUIET FOR** | How long the current state has lasted |
+| **CHANGE** | SLOW, MEDIUM or FAST: how different each measurement is from the one before. This is not a speed in m/s. |
+| **SPREAD** | Share of the 52 subcarriers being disturbed |
+| **TOP TONE** | The subcarrier that changes most |
 
 **How to use it:** put the device down with the area between it and the router clear, and let it learn the room for 10 seconds. **RELEARN** starts that again, **VIEW** switches screens.
 

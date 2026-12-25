@@ -77,6 +77,17 @@ int main() {
   check(br_found >= br_total * 0.8, "breathing found while sitting, % of runs", 100.0 * br_found / br_total, 80);
   check(br_found && err / br_found <= 1, "breathing rate mean error, per minute", br_found ? err / br_found : -1, 1);
   check(worst <= 3, "breathing rate worst error, per minute", worst, 3);
+  {  // analysis
+    e->reset(); Sim s(*e, 9);
+    s.run(EMPTY, 25);
+    check(e->spread <= 10 && e->top_tone == 0, "analysis: spread in an empty room, %", e->spread, 10);
+    s.run(FIDGET, 10); const int slow = e->speed_pct;
+    s.run(WALKING, 10);
+    check(e->spread >= 60 && e->top_tone > 0, "analysis: spread while walking, %", e->spread, 60);
+    check(e->speed_pct > slow + 20, "analysis: walking faster than small movements", e->speed_pct, slow + 20);
+    const uint32_t held = (s.t - e->state_since) / 1000;
+    check(held >= 17 && held <= 21, "analysis: seconds of movement", held, 20);
+  }
   {  // router goes silent
     e->reset(); Sim s(*e, 5); s.run(EMPTY, 14); s.t += 4000; e->tick(s.t);
     check(e->state == ST_WAIT, "stops claiming results when frames stop", e->state, ST_WAIT);

@@ -196,6 +196,7 @@ void SharkSense::run(uint8_t view) {
   Views<TFT_eSprite> draw{spr, pal, eng};
   Link link = {(int)WiFi.channel(), (int)WiFi.RSSI(), 0};
   BodyStyle style = B_MESH;
+  bool flat = false;
   float yaw = 0.6f, phase = 0, amp = 0, breath = 0;
   uint32_t last_ms = millis(), last_sec = last_ms, last_draw = 0;
   int got = 0;
@@ -246,10 +247,12 @@ void SharkSense::run(uint8_t view) {
           else eng.recalibrate(now);
         } else if (view == V_BODY && by >= TAB_Y - 6 && by < TAB_Y + TAB_H + 6) {
           style = (BodyStyle)(tx < 82 ? 0 : tx < 158 ? 1 : 2);
+        } else if (view != V_BODY && by >= MODE_Y - 6 && by < MODE_Y + MODE_H + 6) {
+          flat = tx >= 120;
         }
-      } else if (view == V_BODY && by >= 0 && by < TAB_Y - 6) {
+      } else if (by >= 0 && by < (view == V_BODY ? TAB_Y : MODE_Y) - 6) {
         const int dx = (int)tx - (int)px;
-        if (dx > -60 && dx < 60) yaw += dx * 0.02f;
+        if (dx > -60 && dx < 60) yaw = fmodf(yaw + dx * 0.02f, 6.2831853f);
       }
       px = tx; down = true;
     } else {
@@ -266,10 +269,10 @@ void SharkSense::run(uint8_t view) {
       const float pulse = 0.5f - 0.5f * cosf(6.2831853f * breath);
       spr.fillSprite(TFT_BLACK);
       switch (view) {
-        case V_BREATH: draw.breathing(link, pulse, now); break;
-        case V_WAVES:  draw.waves(link, now); break;
-        case V_HEAT:   draw.heat(link, now); break;
-        case V_BARS:   draw.bars(link, now); break;
+        case V_BREATH: draw.breathing(link, pulse, yaw, flat, now); break;
+        case V_WAVES:  draw.waves(link, yaw, flat, now); break;
+        case V_HEAT:   draw.heat(link, yaw, flat, now); break;
+        case V_BARS:   draw.bars(link, yaw, flat, now); break;
         default:       draw.body(link, yaw, phase, amp, pulse * 0.08f, style, now); break;
       }
       spr.pushSprite(0, BODY_Y);

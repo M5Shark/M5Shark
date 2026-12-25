@@ -9,6 +9,8 @@ namespace sense {
 constexpr int VW = 240, VH = 234;
 constexpr int TAB_Y = 158, TAB_H = 22;      // body view: MESH / SKELETON / POINTS
 
+constexpr int MODE_Y = 146, MODE_H = 18;    // other views: 3D / FLAT
+
 enum View : uint8_t { V_BODY, V_BREATH, V_WAVES, V_HEAT, V_BARS, V_COUNT };
 enum BodyStyle : uint8_t { B_MESH, B_SKEL, B_POINTS };
 
@@ -33,6 +35,12 @@ inline const char* stateName(State s) {
 
 template <class G> struct Views {
   G& g; const Palette& c; const Engine& e;
+
+  struct P3 { float x, y, z; };
+  struct P2 { int16_t x, y; float d; };
+  float cy = 1, sy = 0;
+
+  void setYaw(float a) { cy = cosf(a); sy = sinf(a); }
 
   void text(const char* s, int x, int y, int font, uint16_t col, uint8_t datum = 0, uint16_t bg = 0) {
     g.setTextDatum(datum); g.setTextColor(col, bg); g.drawString(s, x, y, font); g.setTextDatum(0);
@@ -77,13 +85,102 @@ template <class G> struct Views {
       g.fillRect(128 + i * 6, y + 17, 4, 6, i * 100 / 17 < e.level ? (i * 100 / 17 >= 20 ? c.content : c.soft) : c.edge);
   }
 
+  // One short line of analysis, for the views with little room.
+  void analysisShort(int y, uint32_t now) {
+    if (e.state < ST_CLEAR) return;
+    char b[48];
+    if (e.moving()) snprintf(b, sizeof(b), "SPREAD %d%%  TONE %d", e.spread, e.top_tone);
+    else snprintf(b, sizeof(b), "QUIET %lus", (unsigned long)((now - e.state_since) / 1000));
+    text(b, 6, y, 1, c.label);
+  }
+
+  // Four facts measured from the signal.
+  void analysis(int y, uint32_t now) {
+    char b[24];
+    const bool on = e.state >= ST_CLEAR, mv = e.moving();
+    auto cell = [&](int x, const char* name, const char* val) {
+      text(name, x, y, 1, c.grey); text(val, x, y + 11, 2, c.content);
+    };
+    snprintf(b, sizeof(b), "%lus", (unsigned long)((now - e.state_since) / 1000));
+    cell(6, mv ? "MOVING FOR" : "QUIET FOR", on ? b : "--");
+    cell(76, "CHANGE", !mv ? "--" : e.speed_pct >= 40 ? "FAST" : e.speed_pct >= 12 ? "MEDIUM" : "SLOW");
+    snprintf(b, sizeof(b), "%d%%", e.spread);
+    cell(138, "SPREAD", on ? b : "--");
+    snprintf(b, sizeof(b), "%d/52", e.top_tone);
+    cell(188, "TOP TONE", e.top_tone ? b : "--");
+  }
+
+  void modeTabs(bool flat) {
+    static const char* const n[2] = {"3D", "FLAT"};
+    g.fillRect(0, MODE_Y - 2, VW, VH - MODE_Y + 2, 0x0000);
+    g.drawRoundRect(6, MODE_Y, 228, MODE_H, 3, c.edge);
+    for (int i = 0; i < 2; i++) {
+      const bool on = i == (flat ? 1 : 0);
+      if (on) g.fillRoundRect(7 + i * 114, MODE_Y + 1, 112, MODE_H - 2, 3, c.accent);
+      text(n[i], 63 + i * 114, MODE_Y + 9, 2, on ? 0x0000 : c.label, 4, on ? c.accent : 0x0000);
+    }
+  }
+
+  // --------------------------------------------------------------- 3D waves
+  // A surface seen from above at an angle: subcarriers across, time in depth.
+  // val(row, col) gives -1..1. Quads are painted far to near, so near waves
+  // hide the ones behind them.
+  static constexpr int NC = 27, NR = 17;
+  static int tone(int col) { const int k = col * 2; return k < SUBS ? k : SUBS - 1; }
+
+  P2 projWave(float x, float y, float z) const {
+    const float rx = x * cy + z * sy, rz = z * cy - x * sy;
+    const float d = rz * 0.848f + y * 0.530f, up = y * 0.848f - rz * 0.530f;   // 32 deg down
+    const float f = 292.0f / (3.6f - d);
+    return {(int16_t)(120 + rx * f), (int16_t)(82 - up * f), d};
+  }
+
+  // One buffer shared by every surface (too big for the stack).
+  static constexpr int SURF_N = 17 * 27;
+  static P2* surfPts() { static P2 b[SURF_N]; return b; }
+  static float* surfH() { static float b[SURF_N]; return b; }
+
+  template <class V> void surface(V val, bool filled) {
+    static_assert(NR * NC == SURF_N, "surface buffer size");
+    P2 (*p)[NC] = (P2 (*)[NC])surfPts();
+    float (*h)[NC] = (float (*)[NC])surfH();
+    for (int r = 0; r < NR; r++) for (int k = 0; k < NC; k++) {
+      h[r][k] = val(r, k);
+      p[r][k] = projWave((k / (float)(NC - 1) - 0.5f) * 2.1f, h[r][k] * 0.36f, 0.75f - r * 1.5f / (NR - 1));
+    }
+    // Which corner is farthest decides the painting order.
+    const bool rowsUp = cy < 0, colsUp = sy > 0;
+    for (int a = 0; a < NR - 1; a++) {
+      const int r = rowsUp ? a : NR - 2 - a;
+      for (int b = 0; b < NC - 1; b++) {
+        const int k = colsUp ? NC - 2 - b : b;
+        const P2 &A = p[r][k], &B = p[r][k + 1], &C = p[r + 1][k + 1], &D = p[r + 1][k];
+        const float m = (h[r][k] + h[r][k + 1] + h[r + 1][k + 1] + h[r + 1][k]) * 0.25f;
+        int t = (int)((m < 0 ? -m : m) * 510); if (t > 510) t = 510;
+        const uint16_t hot = t < 255 ? mix(filled ? c.surface : c.dim, c.accent, t) : mix(c.accent, c.content, t - 255);
+        const uint16_t body = filled ? hot : 0x0000;
+        g.fillTriangle(A.x, A.y, B.x, B.y, C.x, C.y, body);
+        g.fillTriangle(A.x, A.y, C.x, C.y, D.x, D.y, body);
+        if (filled) continue;
+        g.drawLine(A.x, A.y, B.x, B.y, hot);
+        g.drawLine(D.x, D.y, C.x, C.y, hot);
+        // The next patch paints over the shared edge, so draw the even one from both sides.
+        if (k & 1) g.drawLine(B.x, B.y, C.x, C.y, c.dim);
+        else       g.drawLine(A.x, A.y, D.x, D.y, c.dim);
+      }
+    }
+  }
+
+  float live(int age, int k) const {                     // squeezed so it never clips
+    const int8_t* h = row(age);
+    const int v = (h[k] + h[k + 1 < SUBS ? k + 1 : k]) / 2;
+    return v / (45.0f + (v < 0 ? -v : v));
+  }
+  void liveSurface(bool filled) {
+    surface([&](int r, int k) { return live(r * 2, tone(k)); }, filled);
+  }
+
   // ------------------------------------------------------------------ body
-  struct P3 { float x, y, z; };
-  struct P2 { int16_t x, y; float d; };
-  float cy = 1, sy = 0;
-
-  void setYaw(float a) { cy = cosf(a); sy = sinf(a); }
-
   P2 proj(const P3& p) const {
     const float x = p.x * cy + p.z * sy, z = p.z * cy - p.x * sy;
     const float zz = z * 0.966f + (p.y - 0.9f) * 0.259f, yy = (p.y - 0.9f) * 0.966f - z * 0.259f;  // 15 deg down
@@ -170,10 +267,18 @@ template <class G> struct Views {
   void body(const Link& l, float yaw, float phase, float amp, float chest, BodyStyle style, uint32_t now) {
     linkLine(l, "DRAG TO TURN");
     setYaw(yaw);
-    for (int i = -3; i <= 3; i++) {
-      const float p = i * 0.42f;
-      line3({p, 0, -1.26f}, {p, 0, 1.26f}, c.edge); line3({-1.26f, 0, p}, {1.26f, 0, p}, c.edge);
+    // The floor carries the live waves: subcarriers across, newest in front.
+    constexpr int F = 9;
+    P2 fl[F][F];
+    const bool lit = e.state >= ST_CLEAR;
+    for (int r = 0; r < F; r++) for (int k = 0; k < F; k++)
+      fl[r][k] = proj({(k - 4) * 0.315f, lit ? live(r * 3, k * 6) * 0.16f : 0, (4 - r) * 0.315f});
+    for (int r = 0; r < F; r++) for (int k = 0; k < F; k++) {
+      const uint16_t col = lit && e.moving() ? mix(c.edge, c.accent, 60) : c.edge;
+      if (k + 1 < F) g.drawLine(fl[r][k].x, fl[r][k].y, fl[r][k + 1].x, fl[r][k + 1].y, col);
+      if (r + 1 < F) g.drawLine(fl[r][k].x, fl[r][k].y, fl[r + 1][k].x, fl[r + 1][k].y, col);
     }
+    analysisShort(14, now);
     if (!notReady(now)) {
       if (e.state == ST_CLEAR) {
         text("nobody noticed", 120, 74, 2, c.label, 4);
@@ -204,10 +309,11 @@ template <class G> struct Views {
   }
 
   // ------------------------------------------------------------- breathing
-  void breathing(const Link& l, float pulse, uint32_t now) {
-    linkLine(l, "HOLD STILL");
+  void breathing(const Link& l, float pulse, float yaw, bool flat, uint32_t now) {
+    linkLine(l, flat ? "HOLD STILL" : "DRAG TO TURN");
     const bool ok = e.state == ST_BREATH;
-    const int cx = 66, cy0 = 76, r = 24 + (int)(pulse * 9);
+    if (!flat) { breathing3d(yaw, ok, now); return; }
+    const int cx = 66, cy0 = 54, r = 18 + (int)(pulse * 7);
     for (int i = 0; i < 32; i++) {
       const float a = i * 0.19635f, ca = cosf(a), sa = sinf(a);
       const int r0 = r + 5, r1 = r + 11 + (ok ? (int)(pulse * 6) : 0);
@@ -217,40 +323,74 @@ template <class G> struct Views {
     g.drawCircle(cx, cy0, r, ok ? c.content : c.edge);
     char b[24];
     if (ok) snprintf(b, sizeof(b), "%.0f", e.bpm); else snprintf(b, sizeof(b), "--");
-    g.setTextSize(3); text(b, 178, 58, 2, ok ? c.content : c.dim, 4); g.setTextSize(1);
-    text("breaths / min", 178, 92, 2, c.label, 4);
-    if (ok) { snprintf(b, sizeof(b), "signal quality %d%%", e.bpm_quality); text(b, 178, 108, 1, c.grey, 4); }
+    g.setTextSize(3); text(b, 178, 40, 2, ok ? c.content : c.dim, 4); g.setTextSize(1);
+    text("breaths / min", 178, 72, 2, c.label, 4);
+    if (ok) { snprintf(b, sizeof(b), "signal quality %d%%", e.bpm_quality); text(b, 178, 86, 1, c.grey, 4); }
 
-    g.drawRect(6, 126, 228, 54, c.edge);
-    for (int x = 10; x < 232; x += 6) g.drawPixel(x, 153, c.edge);
+    g.drawRect(6, 98, 228, 44, c.edge);
+    for (int x = 10; x < 232; x += 6) g.drawPixel(x, 120, c.edge);
     for (int i = 1; i < e.br_trace_n; i++)
-      g.drawLine(8 + (i - 1) * 223 / (BR_N - 1), 153 - (int)(e.br_trace[i - 1] * 23),
-                 8 + i * 223 / (BR_N - 1), 153 - (int)(e.br_trace[i] * 23), ok ? c.accent : c.soft);
-    if (!e.br_trace_n && e.state >= ST_CLEAR) {
-      if (e.state >= ST_MOVE) snprintf(b, sizeof(b), "movement: starting over");
-      else snprintf(b, sizeof(b), "listening %d / %d s", e.br_n * BR_RATE_MS / 1000, BR_MIN * BR_RATE_MS / 1000);
-      text(b, 120, 153, 2, c.label, 4);
-    }
-    stateBar(186);
-    text("Estimate only. Not a medical device", 120, 226, 1, c.grey, 4);
+      g.drawLine(8 + (i - 1) * 223 / (BR_N - 1), 120 - (int)(e.br_trace[i - 1] * 19),
+                 8 + i * 223 / (BR_N - 1), 120 - (int)(e.br_trace[i] * 19), ok ? c.accent : c.soft);
+    if (!e.br_trace_n) breathWait(120);
+    breathFoot(true, now);
+  }
+
+  void breathWait(int y) {
+    if (e.state < ST_CLEAR) return;
+    char b[32];
+    if (e.moving()) snprintf(b, sizeof(b), "movement: starting over");
+    else snprintf(b, sizeof(b), "listening %d / %d s", e.br_n * BR_RATE_MS / 1000, BR_MIN * BR_RATE_MS / 1000);
+    text(b, 120, y, 2, c.label, 4);
+  }
+
+  void breathFoot(bool flat, uint32_t now) {
+    modeTabs(flat);
+    stateBar(170);
+    text("Sit still about 25 seconds", 120, 208, 1, c.grey, 4);
+    text("Estimate only. Not a medical device", 120, 222, 1, c.grey, 4);
     notReady(now);
+  }
+
+  // The last 13 seconds of the breathing rhythm on every subcarrier.
+  void breathing3d(float yaw, bool ok, uint32_t now) {
+    if (e.br_trace_n) {
+      setYaw(yaw);
+      surface([&](int r, int k) {
+        const int t = tone(k), a = r * 4;
+        float v = (e.breathAt(a, t) + e.breathAt(a + 1, t) + e.breathAt(a + 2, t)) / 3;
+        return v > 1 ? 1.0f : v < -1 ? -1.0f : v;
+      }, false);
+      if (ok) {
+        char b[24]; snprintf(b, sizeof(b), "%.0f / min", e.bpm);
+        text(b, VW - 6, 13, 2, c.content, 2);
+        snprintf(b, sizeof(b), "QUALITY %d%%", e.bpm_quality);
+        text(b, 6, 14, 1, c.label);
+      } else text("no steady rhythm yet", VW - 6, 14, 1, c.label, 2);
+    } else breathWait(82);
+    breathFoot(false, now);
   }
 
   // ---------------------------------------------------------- raw CSI views
   const int8_t* row(int age) const { return e.hist[(e.hist_head - 1 - age + 2 * HIST) % HIST]; }
 
-  void waves(const Link& l, uint32_t now) {
-    linkLine(l, "52 CHANNELS");
-    const int R = 15;
+  void foot(bool flat, uint32_t now) {
+    modeTabs(flat); analysis(167, now); stateBar(203); notReady(now);
+  }
+
+  void waves(const Link& l, float yaw, bool flat, uint32_t now) {
+    linkLine(l, flat ? "FRONT = NEW" : "DRAG TO TURN");
+    if (!flat) {
+      setYaw(yaw); liveSurface(false); foot(flat, now); return;
+    }
+    const int R = 13;
     for (int r = R - 1; r >= 0; r--) {                   // back to front, newest in front
-      const int8_t* h = row(r * 2);
-      const int inset = r * 2, w = VW - 16 - inset * 2, y = 172 - r * 9;
+      const int inset = r * 2, w = VW - 16 - inset * 2, y = 132 - r * 7;
       const uint16_t col = mix(c.content, c.dim, r * 255 / (R - 1));
       int px = 0, py = 0;
       for (int k = 0; k < SUBS; k++) {
         const int x = 8 + inset + k * w / (SUBS - 1);
-        int v = h[k] * 40 / (50 + (h[k] < 0 ? -h[k] : h[k]));   // squeeze, never clip
-        if (v < -12) v = -12;
+        int v = (int)(live(r * 2, k) * 30); if (v < -10) v = -10;
         if (k) {
           for (int xx = px; xx < x; xx++) {              // black skirt hides the rows behind
             const int yy = py + (y - v - py) * (xx - px) / (x - px);
@@ -261,38 +401,68 @@ template <class G> struct Views {
         px = x; py = y - v;
       }
     }
-    stateBar(196);
-    notReady(now);
+    foot(flat, now);
   }
 
-  void heat(const Link& l, uint32_t now) {
-    linkLine(l, "NEWEST ON TOP");
-    for (int r = 0; r < 44; r++) {
+  void heat(const Link& l, float yaw, bool flat, uint32_t now) {
+    linkLine(l, flat ? "NEWEST ON TOP" : "DRAG TO TURN");
+    if (!flat) {
+      setYaw(yaw); liveSurface(true); foot(flat, now); return;
+    }
+    for (int r = 0; r < 32; r++) {
       const int8_t* h = row(r);
       for (int k = 0; k < SUBS; k++) {
         int v = (h[k] < 0 ? -h[k] : h[k]) * 6;
         if (v > 510) v = 510;
         const uint16_t col = v < 255 ? mix(0x0000, h[k] < 0 ? c.soft : c.accent, v) : mix(c.accent, c.content, v - 255);
-        g.fillRect(16 + k * 4, 14 + r * 4, 4, 4, col);
+        g.fillRect(16 + k * 4, 13 + r * 4, 4, 4, col);
       }
     }
-    stateBar(196);
-    notReady(now);
+    foot(flat, now);
   }
 
-  void bars(const Link& l, uint32_t now) {
-    linkLine(l, "NOW / AVERAGE");
-    for (int k = 0; k < SUBS; k++) {
-      int h = (int)(e.fast[k] * 76), a = (int)(e.slow[k] * 76);
-      if (h > 168) h = 168;
-      if (a > 168) a = 168;
-      g.fillRect(16 + k * 4, 188 - h, 3, h, c.dim);
-      g.fillRect(16 + k * 4, 188 - h, 3, 2, c.accent);
-      g.drawFastHLine(16 + k * 4, 188 - a, 3, c.content);
+  // Solid column from the floor up; the two sides facing the viewer and the top.
+  void column(float x, float z, float hw, float h, uint16_t col) {
+    const float X[4] = {x - hw, x + hw, x + hw, x - hw}, Z[4] = {z + hw, z + hw, z - hw, z - hw};
+    P2 lo[4], hi[4];
+    for (int i = 0; i < 4; i++) { lo[i] = projWave(X[i], -0.27f, Z[i]); hi[i] = projWave(X[i], h - 0.27f, Z[i]); }
+    for (int i = 0; i < 4; i++) {
+      const int j = (i + 1) & 3;
+      if (lo[j].x <= lo[i].x) continue;                  // faces away
+      const uint16_t f = mix(0x0000, col, i & 1 ? 90 : 140);
+      g.fillTriangle(lo[i].x, lo[i].y, lo[j].x, lo[j].y, hi[j].x, hi[j].y, f);
+      g.fillTriangle(lo[i].x, lo[i].y, hi[j].x, hi[j].y, hi[i].x, hi[i].y, f);
     }
-    g.drawFastHLine(14, 189, 212, c.edge);
-    stateBar(196);
-    notReady(now);
+    g.fillTriangle(hi[0].x, hi[0].y, hi[1].x, hi[1].y, hi[2].x, hi[2].y, col);
+    g.fillTriangle(hi[0].x, hi[0].y, hi[2].x, hi[2].y, hi[3].x, hi[3].y, col);
+  }
+
+  void bars(const Link& l, float yaw, bool flat, uint32_t now) {
+    linkLine(l, flat ? "NOW / AVERAGE" : "DRAG TO TURN");
+    if (!flat) {
+      setYaw(yaw);
+      for (int a = 0; a < 2; a++) {                      // average behind, now in front (or turned)
+        const int s = (cy >= 0) ? a : 1 - a;
+        for (int b = 0; b < 26; b++) {
+          const int k = sy > 0 ? 25 - b : b;
+          const float* v = s ? e.fast : e.slow;
+          float h = (v[k * 2] + v[k * 2 + 1]) * 0.24f; if (h > 1.05f) h = 1.05f;
+          column((k - 12.5f) * 0.082f, s ? 0.22f : -0.22f, 0.032f, h, s ? c.accent : c.grey);
+        }
+      }
+      text("NOW", 6, 14, 1, c.accent); text("AVERAGE", 30, 14, 1, c.grey);
+      foot(flat, now); return;
+    }
+    for (int k = 0; k < SUBS; k++) {
+      int h = (int)(e.fast[k] * 58), a = (int)(e.slow[k] * 58);
+      if (h > 124) h = 124;
+      if (a > 124) a = 124;
+      g.fillRect(16 + k * 4, 140 - h, 3, h, c.dim);
+      g.fillRect(16 + k * 4, 140 - h, 3, 2, c.accent);
+      g.drawFastHLine(16 + k * 4, 140 - a, 3, c.content);
+    }
+    g.drawFastHLine(14, 141, 212, c.edge);
+    foot(flat, now);
   }
 };
 

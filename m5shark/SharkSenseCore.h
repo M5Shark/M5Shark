@@ -113,11 +113,17 @@ class Engine {
     int      br_n = 0;              // breathing samples collected
     float    br_trace[BR_N];        // rhythm of the strongest subcarrier, -1..1
     int      br_trace_n = 0;
+    // Analysis
+    uint8_t  top_tone = 0;          // 1-52: subcarrier that changes most, 0 = none
+    uint8_t  spread = 0;            // 0-100: share of subcarriers clearly above their quiet level
+    uint8_t  speed_pct = 0;         // 0-100: how different each frame is from the last
+    uint32_t state_since = 0;       // when the motion / no motion answer last changed
 
     void reset() { memset((void*)this, 0, sizeof(*this)); }
 
     void recalibrate(uint32_t now) {
       cal_start = now; cal_n = 0; cal_sum = cal_sq = cal_var = 0;
+      memset(act_quiet, 0, sizeof(act_quiet)); top_tone = spread = speed_pct = 0; state_since = now;
       baseline = threshold = score = 0; level = 0;
       clearBreath();
       state = frames ? ST_CAL : ST_WAIT;
@@ -150,6 +156,7 @@ class Engine {
         slow[k] += (s - slow[k]) * as;
         const float d = fast[k] - slow[k];
         const float j = s - prev[k], v = s - slow[k];
+        act[k] += (j * j - act[k]) * ae;
         prev[k] = s;
         dq += j * j; vq += v * v;
         bin[k] += q[k];
@@ -161,8 +168,22 @@ class Engine {
       energy = sqrtf(diff2);
       if (row) { last_hist = now; hist_head = (hist_head + 1) % HIST; }
 
+      const bool was = moving();
+      const State before = state;
       classify(now);
+      if (was != moving() || before == ST_CAL) state_since = now;
+      if (row) analyse();
       breathBin(now);
+    }
+
+    bool moving() const { return state == ST_MOVE || state == ST_WALK; }
+
+    // Breathing-band signal of one subcarrier, age in 0.2 s samples, about -1..1.
+    // Valid once br_trace_n > 0.
+    float breathAt(int age, int k) const {
+      if (age >= br_n || br_scale <= 0) return 0;
+      const float v = br[(br_head - 1 - age + 2 * BR_N) % BR_N][k] - br_mean[k];
+      return v / br_scale;
     }
 
     // Call every loop; notices when the access point goes quiet.
@@ -250,6 +271,8 @@ class Engine {
           if (fabsf(lp) > mx) mx = fabsf(lp);
         }
         for (int i = 0; i < N; i++) br_trace[i] /= mx;
+        br_scale = mx;
+        memcpy(br_mean, mean, sizeof(br_mean));
         br_trace_n = N;
       }
       state = bpm > 0 ? ST_BREATH : ST_CLEAR;
@@ -262,6 +285,21 @@ class Engine {
     int   cal_n; float cal_sum, cal_sq, cal_var;
     int16_t br[BR_N][SUBS]; int br_head;
     float br_last; int br_hits;
+    float br_mean[SUBS], br_scale;
+    float act[SUBS], act_quiet[SUBS];   // change per subcarrier, now and while learning
+
+    void analyse() {
+      if (state == ST_CAL || state == ST_WAIT) { top_tone = spread = speed_pct = 0; return; }
+      int n = 0, top = -1; float best = 0;
+      for (int k = 0; k < SUBS; k++) {
+        const float d = act[k] - act_quiet[k];
+        if (d > 3 * act_quiet[k] + 1e-4f) n++;
+        if (d > best) { best = d; top = k; }
+      }
+      spread = (uint8_t)(n * 100 / SUBS);
+      top_tone = moving() && top >= 0 ? top + 1 : 0;
+      if (!moving()) speed_pct = 0;
+    }
 
     void clearBreath() {
       br_n = br_head = br_hits = 0; bpm = 0; bpm_quality = 0; br_trace_n = 0;
@@ -279,10 +317,12 @@ class Engine {
     void classify(uint32_t now) {
       if (state == ST_CAL) {
         const uint32_t e = now - cal_start;
-        if (e >= SETTLE_MS) { cal_n++; cal_sum += energy; cal_sq += energy * energy; cal_var += var2; }
+        if (e >= SETTLE_MS) { cal_n++; cal_sum += energy; cal_sq += energy * energy; cal_var += var2;
+          for (int k = 0; k < SUBS; k++) act_quiet[k] += act[k]; }
         if (e < CAL_MS) return;
         if (cal_n < 30) { recalibrate(now); return; }   // too few frames to learn from
         baseline = cal_sum / cal_n;
+        for (int k = 0; k < SUBS; k++) act_quiet[k] /= cal_n;
         base_var = cal_var / cal_n;
         const float v = cal_sq / cal_n - baseline * baseline;
         setThreshold(v > 0 ? sqrtf(v) : 0);
@@ -294,6 +334,7 @@ class Engine {
       // 1 = nothing in common with the previous frame, near 0 = slow change.
       const float v2 = var2 - base_var;
       const float speed = v2 > 0 && net2 > 0 ? net2 / (2 * v2) : 0;
+      speed_pct = speed > 1 ? 100 : (uint8_t)(speed * 100);
       const float l = score * 20.0f;
       level = (uint8_t)(l > 100 ? 100 : l);
       if (score >= 1.0f) last_motion = now;

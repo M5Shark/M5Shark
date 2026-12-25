@@ -10068,13 +10068,13 @@ void MenuFunctions::RunSetup()
     this->addNodes(&wifiSenseMenu, "Breathing", TFTGREEN, SCANNERS, [this]() {
       this->startWifiSense(sense::V_BREATH);
     });
-    this->addNodes(&wifiSenseMenu, "CSI Waves", TFTCYAN, PACKET_MONITOR, [this]() {
+    this->addNodes(&wifiSenseMenu, "3D Waves", TFTCYAN, PACKET_MONITOR, [this]() {
       this->startWifiSense(sense::V_WAVES);
     });
-    this->addNodes(&wifiSenseMenu, "CSI Heatmap", TFTORANGE, PACKET_MONITOR, [this]() {
+    this->addNodes(&wifiSenseMenu, "3D Heatmap", TFTORANGE, PACKET_MONITOR, [this]() {
       this->startWifiSense(sense::V_HEAT);
     });
-    this->addNodes(&wifiSenseMenu, "Subcarriers", TFTGREEN, PACKET_MONITOR, [this]() {
+    this->addNodes(&wifiSenseMenu, "3D Subcarriers", TFTGREEN, PACKET_MONITOR, [this]() {
       this->startWifiSense(sense::V_BARS);
     });
 

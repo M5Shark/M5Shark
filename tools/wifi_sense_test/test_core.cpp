@@ -18,6 +18,29 @@ int main() {
     check(ok, "decoder reads 12-bit values", q[0], 1024);
     check(!decodeLltf12(b, 20, false, q), "decoder refuses short frames", 0, 0);
   }
+  {  // RuView: average shape change per frame, in percent
+    double lo = 1e9; int8_t b8[104]; uint16_t q[SUBS];
+    for (int i = 0; i < 104; i++) b8[i] = i & 1 ? 0 : -40;
+    check(decode8(b8, 104, false, q) && q[0] == 1024 && q[51] == 1024, "8-bit decoder (other chips)", q[0], 1024);
+    for (int seed = 1; seed <= 40; seed++) {
+      Room r(seed); r.noise = 0.01f + 0.03f * (seed % 4) / 3;
+      std::vector<int8_t> f; uint16_t p[SUBS];
+      double en[2];
+      for (int walking = 0; walking < 2; walking++) {
+        double s = 0; int n = 0;
+        for (int i = 0; i < 400; i++) {
+          r.frame(walking ? 0.45f : 0, i * 0.08f * walking, f);
+          decodeLltf12(f.data(), f.size(), false, q);
+          if (i) { s += shapeDiff2(q, p); n++; }
+          memcpy(p, q, sizeof(p));
+        }
+        en[walking] = sqrt(s / n) * 100 / 1024;
+      }
+      const double limit = std::max(en[0] * 1.8, en[0] + 0.75);   // RuView's own rule
+      lo = std::min(lo, en[1] / limit);
+    }
+    check(lo > 1, "RuView: walking over its limit, worst room (x)", lo, 1);
+  }
   const int SEEDS = 40;
   auto e = std::make_unique<Engine>();
   double cnt[4][6] = {}, tot[4] = {};

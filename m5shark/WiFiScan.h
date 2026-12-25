@@ -613,8 +613,9 @@ class WiFiScan
     void shutdownRuViewCSI();
     void resetRuViewCSI();
     volatile uint32_t ruview_window_frames = 0;
-    volatile uint64_t ruview_window_power_sum = 0;
-    volatile uint64_t ruview_window_power_sq_sum = 0;
+    volatile uint64_t ruview_window_change_sum = 0;   // squared shape change
+    uint16_t ruview_shape[52] = {0};                  // previous CSI frame
+    bool ruview_has_shape = false;
     volatile int32_t ruview_window_rssi_sum = 0;
     uint32_t ruview_total_frames = 0;
     uint32_t ruview_started_ms = 0;

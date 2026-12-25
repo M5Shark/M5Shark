@@ -40,6 +40,18 @@ inline uint32_t isqrt32(uint32_t v) {
   return r;
 }
 
+// Scales the amplitudes so their mean is 1024. False when there is no signal.
+inline bool scaleShape(const uint32_t* amp, uint16_t* out) {
+  uint32_t sum = 0;
+  for (int k = 0; k < SUBS; k++) sum += amp[k];
+  if (sum < SUBS * 8) return false;
+  for (int k = 0; k < SUBS; k++) {
+    const uint32_t s = (amp[k] * 1024u) / (sum / SUBS);
+    out[k] = s > 8191 ? 8191 : (uint16_t)s;
+  }
+  return true;
+}
+
 // ESP32-C5 with acquire_csi_force_lltf: every value is a 12-bit signed number
 // in a little-endian 16-bit word, two words per subcarrier, plus 2 spare bytes
 // at the end (same decoding as Espressif's esp-csi csi_recv_router example).
@@ -53,21 +65,36 @@ inline bool decodeLltf12(const int8_t* buf, uint16_t len, bool first_bad, uint16
     const int32_t v = u & 0x0FFF;
     return (v & 0x800) ? v - 0x1000 : v;
   };
-  uint32_t amp[SUBS], sum = 0;
+  uint32_t amp[SUBS];
   for (int k = 0; k < SUBS; k++) {
     int i = (n == SUBS + 1) ? (k < SUBS / 2 ? k : k + 1)   // 53 tones: skip the empty centre one
                             : k * n / SUBS;
     if (first_bad && i == 0) i = 1;                         // first 4 bytes are junk
     const int32_t a = w(2 * i), b = w(2 * i + 1);
     amp[k] = isqrt32((uint32_t)(a * a + b * b) << 4);       // 2 fractional bits
-    sum += amp[k];
   }
-  if (sum < SUBS * 8) return false;                         // no signal
+  return scaleShape(amp, out);
+}
+
+// Chips and modes that deliver plain 8-bit pairs.
+inline bool decode8(const int8_t* buf, uint16_t len, bool first_bad, uint16_t* out) {
+  if (!buf || len < 2 * 32) return false;
+  const int n = len / 2;
+  uint32_t amp[SUBS];
   for (int k = 0; k < SUBS; k++) {
-    const uint32_t s = (amp[k] * 1024u) / (sum / SUBS);
-    out[k] = s > 8191 ? 8191 : (uint16_t)s;
+    int i = k * n / SUBS;
+    if (first_bad && i < 2) i = 2;
+    const int32_t a = buf[2 * i], b = buf[2 * i + 1];
+    amp[k] = isqrt32((uint32_t)(a * a + b * b) << 8);
   }
-  return true;
+  return scaleShape(amp, out);
+}
+
+// Mean squared difference between two shapes (1024 * 1024 = 100 %).
+inline uint32_t shapeDiff2(const uint16_t* a, const uint16_t* b) {
+  uint64_t s = 0;
+  for (int k = 0; k < SUBS; k++) { const int32_t d = (int32_t)a[k] - b[k]; s += (uint32_t)(d * d); }
+  return (uint32_t)(s / SUBS);
 }
 
 class Engine {

@@ -16,3 +16,5 @@
 !hardware/
 !hardware/**
 !.gitignore
+!docs/
+!docs/**

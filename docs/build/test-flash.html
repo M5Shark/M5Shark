@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Flasher test</title>
+<script type="module">
+import { install, fake, put } from './fake-m5shark.js';
+window.dev = install(); window.fake = fake; window.put = put;
+const h = await (await fetch('../index.html', { cache: 'no-store' })).text();
+document.open(); document.write(h.replace('<head>', `<head><base href="${new URL('..', location).href}">`)); document.close();
+</script>

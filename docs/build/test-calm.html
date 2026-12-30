@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>No USB, less motion</title>
+<script type="module">
+// the page in a browser without USB and with "less motion" switched on
+delete Navigator.prototype.serial;
+const real = matchMedia.bind(window); window.matchMedia = q => q.includes('reduced-motion') ? { matches: true, addEventListener() {}, addListener() {} } : real(q);
+const h = await (await fetch('../index.html', { cache: 'no-store' })).text();
+document.open(); document.write(h.replace('<head>', `<head><base href="${new URL('..', location).href}">`)); document.close();
+</script>

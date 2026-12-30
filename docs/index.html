@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>M5Shark V8</title>
+<meta name="description" content="A pocket device with its own touch screen that shows the Wi-Fi, Bluetooth and GPS signals around you. Try it on this page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="img/screens.png">
+<style>
+@font-face{font-family:Shark;src:url(data:font/woff;base64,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) format("woff")}
+/* the page looks like the screen of the M5Shark: its colours, its letters (8 dots high, so sizes in steps of 8 keep every dot sharp), its tiles */
+:root{--on:#00ff00;--text:#b9ffb9;--dim:#009d00;--tile:#002400;--head:56px;--pad:max(24px,calc((100vw - 1440px)/2))}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;scroll-padding-top:var(--head);scrollbar-color:var(--dim) #000;background:#000}
+body{margin:0;color-scheme:dark;background:#000;color:var(--on);font:400 17px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+::selection{background:var(--on);color:#000}
+h1,h2,h3,p,dl,dd,ul,ol,fieldset,legend{margin:0;padding:0}
+h1,h2,h3,.huge,.brand,.price,.btn,.path,.bar nav a,.menu button,.read b,.list b,.list em,.chips button,.parts b,dt,summary,.pick b{font-family:Shark,ui-monospace,monospace;font-weight:400;font-synthesis:none}
+h1{font-size:72px;line-height:1}
+h2{font-size:40px;line-height:1.3;text-wrap:balance}
+h3{font-size:32px;line-height:1.25}
+p{color:var(--text);text-wrap:pretty}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
+button,input{font:inherit;color:inherit}
+img,video,canvas{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+section{padding:72px var(--pad);border-top:2px solid var(--dim)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 20px;border:2px solid var(--on);border-radius:0;background:#000;color:var(--on);font-size:24px;line-height:1;text-decoration:none;cursor:pointer}
+.full,.btn:hover{background:var(--on);color:#000}.full:hover{background:var(--text);border-color:var(--text)}
+.btn:active,.menu button:active,.chips button:active,.list button:active{transform:translateY(2px)}
+.link{position:relative;font-weight:500;color:var(--on);background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;cursor:pointer}
+.link::after{content:"";position:absolute;inset:-12px -10px}
+.small{font-size:15px;line-height:1.5}
+.hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.green{background:var(--on);color:#000}.green p{color:#000}
+[data-icon],.list i{display:block;flex:none;width:44px;height:44px;image-rendering:pixelated;background:url(img/icons.png) calc(var(--x)*-44px - var(--k,0px)) calc(var(--y)*-44px)/704px auto no-repeat}
+.on>i,.list button:hover>i{--k:352px}
+
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;height:var(--head);padding:0 var(--pad);background:#000;box-shadow:0 2px 0 var(--dim)}
+.brand{display:grid;place-items:center;min-height:44px;padding:0 12px;background:var(--on);color:#000;font-size:24px;line-height:1;text-decoration:none}
+.bar nav{display:flex;height:100%;margin-right:auto}.bar nav a{display:flex;align-items:center;padding:0 13px;font-size:16px;text-decoration:none}.bar nav i{display:none}
+.bar nav a:hover{background:var(--tile)}.bar nav [aria-current]{background:var(--on);color:#000}
+.price{font-size:24px;line-height:1}.bar .btn{min-height:44px}#open{display:none}
+
+.lcd{position:relative;overflow:hidden;background:#000;width:calc(var(--h)*.75);height:var(--h);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.lcd canvas,.lcd video{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;image-rendering:pixelated;object-fit:fill}
+.lcd video{display:none}
+.glass{border:2px solid var(--dim);padding:12px;background:#000;width:max-content}
+.keys button{position:absolute;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.keys button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.lcd i{position:absolute;width:0;height:0;pointer-events:none;opacity:0}
+.lcd i::after{content:"";position:absolute;inset:-26px;border:3px solid #fff}
+.lcd i.hit{animation:hit .4s steps(5)}
+@keyframes hit{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.2)}}
+
+.desk{display:grid;align-items:center;min-height:calc(100vh - var(--head));min-height:calc(100svh - var(--head));padding-block:8px;border:0;--h:640px;--h:clamp(480px,round(down,min(calc(100svh - var(--head) - 36px),63vw),160px),960px)}
+.in{display:grid;grid-template:"say glass" auto "menu glass" minmax(0,1fr) "read glass" auto "act glass" auto "small glass" auto/minmax(0,1fr) auto;column-gap:28px}
+.say{grid-area:say;padding-top:14px}.say p{margin-top:10px;font-size:18px;line-height:1.45;max-width:36em}
+.desk .glass{grid-area:glass}
+.menu{grid-area:menu;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:8px;margin-top:16px}
+.menu button{position:relative;display:flex;align-items:center;gap:14px;min-height:62px;padding:4px 14px;border:2px solid var(--dim);background:var(--tile);color:var(--on);font-size:24px;line-height:26px;text-align:left;cursor:pointer}
+.menu button:hover{border-color:var(--on)}.menu .on{background:var(--on);border-color:var(--on);color:#000}
+.menu .on::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:calc(var(--p,0)*100%);background:#000}
+.read{grid-area:read;min-height:76px;margin-top:14px}.read b{display:block;font-size:24px;line-height:1.2}.read span{display:block;margin-top:2px;color:var(--text);line-height:1.4}
+.act{grid-area:act;display:grid;grid-template-columns:2fr 2fr 1fr;gap:8px;margin-top:10px}.act .btn{padding:0 8px}
+.in>.small{grid-area:small;margin-top:8px;min-height:23px;font-size:14px}
+
+.find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 40px;align-items:start;--h:480px}
+.side{position:sticky;top:calc(var(--head) + 24px)}
+.side .path{width:388px;margin-top:12px;padding:0 2px;min-height:44px;font-size:16px;line-height:1.35;color:var(--on)}
+.path span:not(.hide){white-space:nowrap}
+.find h2+p{margin-top:10px;max-width:38em}
+.seek{margin-top:22px}
+.seek input{width:100%;height:60px;padding:0 16px;border:2px solid var(--on);border-radius:0;background:#000;color:var(--on);font-size:18px;appearance:none;-webkit-appearance:none}
+.seek input::placeholder{color:#5fc75f;opacity:1}.seek input:focus{background:var(--tile)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chips button{min-height:46px;padding:0 14px;border:2px solid var(--dim);background:var(--tile);font-size:16px;line-height:1;cursor:pointer}
+.chips button:hover{border-color:var(--on)}.chips [aria-pressed=true]{background:var(--on);border-color:var(--on);color:#000}
+.list{list-style:none;padding:0;margin:16px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.list button{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:center;width:100%;height:100%;min-height:84px;padding:10px 12px;border:0;background:none;text-align:left;cursor:pointer}
+.list b{display:block;font-size:24px;line-height:1.1}.list span span{display:block;margin-top:4px;font-size:15px;line-height:1.4;color:var(--text)}
+.list em{display:inline-block;margin-top:6px;padding:0 6px;border:1px solid var(--on);font-style:normal;font-size:16px;line-height:22px}.list .at{display:none;border:0;padding:0}
+.list button:hover,.list .on{background:var(--on);color:#000}.list button:hover span span,.list .on span span{color:#000}.list button:hover em,.list .on em{border-color:#000}
+.none,.find p:has(#more){margin-top:20px}.find .small{margin-top:20px}
+
+.hard{padding:0;display:grid;grid-template-columns:44% minmax(0,1fr);align-items:start;color:#000;background:var(--on)}.hard p{color:#000}.hard :focus-visible{outline-color:#000}
+.view{position:sticky;top:var(--head);height:calc(100vh - var(--head));height:calc(100svh - var(--head));overflow:hidden}
+.shot{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;opacity:0;transition:transform .7s cubic-bezier(.3,.7,.2,1),opacity .3s}.shot img{max-width:none}
+.shot.on{opacity:1}
+#three{position:absolute;left:0;top:0;width:480px;height:640px;transform-origin:0 0;transform:matrix3d(0.6014905,-0.1487759,0,-0.0001486,-0.035537,0.6250872,0,-0.0000967,0,0,1,0,126.914,370.656,0,1)}
+#mark{position:absolute;left:0;top:0;width:72px;height:72px;margin:-36px 0 0 -36px;transition:transform .7s cubic-bezier(.3,.7,.2,1),opacity .2s;background:linear-gradient(var(--on) 0 0) 0 0/22px 6px,linear-gradient(var(--on) 0 0) 0 0/6px 22px,linear-gradient(var(--on) 0 0) 100% 0/22px 6px,linear-gradient(var(--on) 0 0) 100% 0/6px 22px,linear-gradient(var(--on) 0 0) 0 100%/22px 6px,linear-gradient(var(--on) 0 0) 0 100%/6px 22px,linear-gradient(var(--on) 0 0) 100% 100%/22px 6px,linear-gradient(var(--on) 0 0) 100% 100%/6px 22px;background-repeat:no-repeat;filter:drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-shadow(0 2px 0 #000)}
+.hard>div:last-child{padding:56px var(--pad) 64px clamp(24px,4vw,64px)}
+.hard h2+p{margin-top:12px;font-size:19px}
+.hard h3{margin-top:40px}.hard h3+p{margin-top:10px}
+.parts{list-style:none;margin:22px 0 0;border-top:2px solid #000}
+.parts button{display:grid;grid-template-columns:220px minmax(0,1fr);gap:4px 16px;align-items:baseline;width:100%;min-height:56px;padding:12px;border:0;border-bottom:2px solid #000;background:none;color:#000;text-align:left;cursor:pointer}
+.parts b,dt{font-size:24px;line-height:1.1}
+.parts button:hover{background:#00d400}.parts [aria-pressed=true],.parts [aria-pressed=true]:hover{background:#000;color:var(--on)}
+.hard dl{margin-top:12px;border-top:2px solid #000}.hard dl div{display:grid;grid-template-columns:220px minmax(0,1fr);gap:4px 16px;align-items:baseline;padding:12px;border-bottom:2px solid #000}
+
+.flash{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:48px clamp(40px,7vw,104px);align-items:start;--h:480px}
+.flash h2+p{margin-top:14px;max-width:36em}
+.flash ol{margin:22px 0 0;list-style:none;counter-reset:n;max-width:40em}
+.flash li{counter-increment:n;display:grid;grid-template-columns:48px 1fr;align-items:center;padding:8px 0;color:var(--text)}.flash li::before{content:counter(n);width:32px;padding:4px 0;text-align:center;font:400 24px/1 Shark,monospace;color:var(--on);border:2px solid var(--dim)}
+.flash li b{color:var(--on);font-weight:600}
+.flash li.now{color:#fff}.flash li.now::before{background:var(--on);border-color:var(--on);color:#000}
+.flash fieldset{border:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px;max-width:680px}
+.pick{display:grid;grid-template-columns:22px 1fr;align-content:start;gap:6px 12px;padding:14px;border:2px solid var(--dim);background:var(--tile);cursor:pointer}
+.pick input{appearance:none;-webkit-appearance:none;width:20px;height:20px;margin:2px 0 0;border:2px solid var(--on);border-radius:0;background:#000}.pick input:checked{background:var(--on);box-shadow:inset 0 0 0 3px #000}.pick b{font-size:24px;line-height:1}.pick span{grid-column:2;font-size:15px;line-height:1.45;color:var(--text)}
+.pick:has(:checked){border-color:var(--on)}.pick:has(:focus-visible){outline:3px solid var(--text);outline-offset:2px}.pick input:focus-visible{outline:0}
+.go{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.btn:disabled{background:var(--tile);border-color:var(--dim);color:var(--dim);cursor:default}
+.flash .stat{scroll-margin:80px 0 24px;margin-top:16px;max-width:36em;min-height:3.1em;color:var(--on);font-weight:500}
+.flash details{max-width:680px;border:0}.flash summary{min-height:44px;padding:0;font-size:16px;justify-content:flex-start}.flash summary::after{font-size:16px}
+.flash pre{margin:8px 0 0;height:190px;overflow:auto;padding:14px;border:2px solid var(--dim);color:var(--text);font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.flash .small{margin-top:14px;max-width:38em}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 clamp(40px,8vw,120px);align-items:center;padding-block:0;overflow:hidden}
+.app p{margin-top:16px;max-width:34em;font-size:18px}.app>div:first-child{padding-block:72px}
+.cut{align-self:end;height:500px;margin-top:56px}.cut img{width:320px;margin:0 auto;border:2px solid var(--dim);border-radius:44px}
+
+.qa{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:28px clamp(40px,6vw,96px)}
+details{border-top:2px solid var(--dim)}details:last-child{border-bottom:2px solid var(--dim)}
+summary{display:flex;justify-content:space-between;gap:20px;align-items:center;min-height:62px;padding:12px;font-size:24px;line-height:1.2;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";flex:none;font:400 32px/1 Shark,monospace}details[open]>summary::after{content:"-"}
+.qa summary:hover{background:var(--on);color:#000}
+.qa details p{padding:0 48px 20px 12px;max-width:44em}
+
+.end{padding-block:48px 40px;border:0;overflow:hidden}.end :focus-visible{outline-color:#000}
+.huge{font-size:calc((100vw - 2*var(--pad) - 16px)/7.0);line-height:1;white-space:nowrap;margin-left:-.02em}
+.end>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px 48px;margin-top:28px}.end div p{font-size:20px}.end .btn{background:#000;border-color:#000;color:var(--on)}.end .btn:hover{background:var(--on);color:#000}
+footer{padding:28px var(--pad) 40px}
+footer nav{display:flex;flex-wrap:wrap;gap:4px 28px}footer nav a{display:flex;align-items:center;min-height:44px;min-width:44px}
+footer p{margin-top:10px;font-size:15px;max-width:52em}
+
+@media(min-width:1440px) and (min-height:860px){h1{font-size:96px}.say p{font-size:20px}}
+@media(max-width:1180px){.menu button{gap:10px;padding:4px 10px}.list{grid-template-columns:1fr}.hard{grid-template-columns:38% minmax(0,1fr)}.parts button,.hard dl div{grid-template-columns:226px minmax(0,1fr)}.bar nav a{padding:0 9px}h1{font-size:64px}h2{font-size:32px}.pick b{font-size:16px;line-height:24px}}
+@media(max-width:1060px){.menu button{font-size:16px;line-height:19px}h1{font-size:56px}}
+@media(max-width:900px){
+#open{display:inline-flex;margin-left:auto}.bar .btn{padding:0 12px}
+.bar nav{display:none;position:absolute;left:0;right:0;top:calc(100% + 2px);height:auto;padding:12px var(--pad) 16px;background:#000;border-bottom:2px solid var(--dim);grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:calc(100svh - var(--head));overflow:auto}.bar nav.on{display:grid}
+.bar nav a,.bar nav [aria-current]{min-height:62px;gap:14px;padding:0 12px;background:var(--tile);border:2px solid var(--dim);color:var(--on);font-size:24px;line-height:1}.bar nav a:hover{border-color:var(--on)}
+.bar nav i{display:block}
+.hard{grid-template-columns:44% minmax(0,1fr)}.pick b{font-size:24px;line-height:1}h3{font-size:24px}section{padding-block:56px}.parts button,.hard dl div{grid-template-columns:minmax(0,1fr)}
+.desk{--h:480px}.in{grid-template:"say say" auto "menu glass" auto "read read" auto "act act" auto "small small" auto/minmax(0,1fr) auto;column-gap:12px}.desk .glass{margin-top:16px}
+.menu{grid-template-columns:1fr;gap:6px}.menu button{min-height:50px}
+.find{gap:0 24px;--h:320px}.side .path{width:268px}
+.flash{--h:320px}.flash fieldset{grid-template-columns:1fr}.cut{height:430px}.cut img{width:270px}
+.qa{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){
+:root{--pad:16px}.price{display:none}.bar{gap:8px}
+.bar nav{grid-template-columns:minmax(0,1fr);gap:6px}
+h1{font-size:48px;letter-spacing:-.03em}section{padding-block:48px}
+.say{padding-top:0}.desk{display:block;padding-block:18px 24px;--h:min(480px,calc((100vw - 4px)*4/3))}
+.in{display:flex;flex-direction:column}.say p{font-size:17px}
+.desk .glass{margin:14px calc(50% - 50vw) 0;width:100vw;padding:0;border-width:2px 0;display:grid;justify-content:center}
+.read{order:1;margin-top:12px;min-height:80px}.menu{order:2;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.menu button{min-height:62px;gap:8px;padding:4px 6px}.act{order:3}.in>.small{order:4}
+.find,.hard,.flash,.app{grid-template-columns:minmax(0,1fr)}
+.side{display:none}.list .on .at{display:inline-block;line-height:1.3}.list button{padding-inline:8px}
+.view{height:42svh;border-bottom:2px solid #000;background:var(--on);z-index:3}.hard>div:last-child{padding:32px var(--pad) 56px}
+.flash .glass{order:-1;margin:0 auto}
+.app>div:first-child{padding-block:56px 0}.cut{margin-top:28px;height:400px}
+summary{padding-inline:0}.qa details p{padding-inline:0 24px}
+.end>div{margin-top:20px}.end .btn{width:100%;padding:0 8px;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="bar" id="top"><a class="brand" href="#top" aria-label="M5Shark V8, top of page">SHARK</a>
+  <nav id="nav" aria-label="Page"><a href="#hardware"><i data-icon="Device"></i>Hardware</a><a href="#tools"><i data-icon="WiFi Radar"></i>Tools</a><a href="#flash"><i data-icon="Update Firmware"></i>Flash</a><a href="#phone"><i data-icon="Phone App"></i>App</a><a href="#questions"><i data-icon="Device Info"></i>Questions</a></nav>
+  <button type="button" class="btn" id="open" aria-expanded="false" aria-controls="nav">Menu</button><b class="price">US$120</b><a class="btn full" href="https://m5shark.com/products/m5shark-marauder-v8">Buy</a></header>
+<main>
+<section class="desk" id="desk" aria-label="M5Shark V8"><div class="in">
+  <div class="say"><h1>M5Shark V8</h1><p>A pocket device that shows you the Wi‑Fi, Bluetooth and GPS signals around you, on its own touch screen.</p></div>
+  <div class="menu" id="menu" role="group" aria-label="Choose a tool. It runs on the M5Shark’s screen"><button type="button" data-run="Safety Check"><i data-icon="Safety Check"></i><span>Safety Check</span></button><button type="button" data-run="Hidden Cam Finder"><i data-icon="Hidden Cam Finder"></i><span>Hidden Cam Finder</span></button><button type="button" data-run="Tracker Watch"><i data-icon="Tracker Watch"></i><span>Tracker Watch</span></button><button type="button" data-run="Evil Twin Watch"><i data-icon="Evil Twin Watch"></i><span>Evil Twin Watch</span></button><button type="button" data-run="WiFi Body"><i data-icon="WiFi Body"></i><span>WiFi Body</span></button><button type="button" data-run="WiFi Radar"><i data-icon="WiFi Radar"></i><span>WiFi Radar</span></button><button type="button" data-run="New Device Alert"><i data-icon="New Device Alert"></i><span>New Device Alert</span></button><button type="button" data-run="Games"><i data-icon="Games"></i><span>Snake</span></button></div>
+  <div class="glass"><div class="lcd" id="one" role="group" aria-label="The M5Shark’s touch screen"></div></div>
+  <div class="read" id="read"><b>Tap the screen</b><span>It works like the real one.</span></div>
+  <div class="act"><a class="btn full" href="https://m5shark.com/products/m5shark-marauder-v8">Buy</a><a class="btn" href="#flash">Flash</a><button type="button" class="btn" id="power">Restart</button></div>
+  <p class="small"><span id="tag"></span> This menu comes with the next firmware update. <button type="button" class="link pause">Pause</button></p></div>
+</section>
+
+<section class="hard" id="hardware"><div class="view" id="view"><div class="shot" data-of="front" data-w="670" data-h="1426"><img src="img/device.webp" width="670" height="1426" alt="Front of the M5Shark, with the skull start on its screen" loading="lazy"><div class="lcd" id="three" aria-hidden="true"></div></div><img class="shot" data-of="back" data-w="800" data-h="1235" src="img/back.webp" width="800" height="1235" alt="Back of the M5Shark with its label and four screws" loading="lazy"><img class="shot" data-of="side" data-w="1254" data-h="700" src="img/side.webp" width="1254" height="700" alt="Two M5Sharks from the side" loading="lazy"><i id="mark"></i></div>
+  <div><h2>Put together by hand, tested before it ships</h2><p>Choose a part and the photo moves to it.</p>
+  <ul class="parts" id="parts"><li><button type="button" aria-pressed="true"><b>Size</b><span>About 80 × 50 × 18 mm without antennas, 110 g</span></button></li><li><button type="button" aria-pressed="false"><b>Touch screen</b><span>2.4 inch, colour, 240 × 320</span></button></li><li><button type="button" aria-pressed="false"><b>Wi‑Fi antenna</b><span>Wi‑Fi 6 on 2.4 and 5 GHz</span></button></li><li><button type="button" aria-pressed="false"><b>GPS antenna</b><span>GPS and BeiDou, ATGM336H receiver</span></button></li><li><button type="button" aria-pressed="false"><b>Power button</b><span>On the right side</span></button></li><li><button type="button" aria-pressed="false"><b>Memory card</b><span>microSD slot for your files and updates</span></button></li><li><button type="button" aria-pressed="false"><b>Lights</b><span>GPS, status and charging</span></button></li><li><button type="button" aria-pressed="false"><b>Case</b><span>Black PETG, 3D printed, closed with four screws</span></button></li></ul>
+  <h3>Inside</h3><dl><div><dt>Chip</dt><dd>ESP32‑C5</dd></div><div><dt>Other radios</dt><dd>Bluetooth 5 LE, Zigbee and Thread (802.15.4)</dd></div><div><dt>Battery</dt><dd>2000 mAh, built in</dd></div><div><dt>Charging</dt><dd>USB‑C, 5 V / 1 A</dd></div></dl>
+  <h3>In the box</h3><p>M5Shark V8, Wi‑Fi antenna, GPS antenna and a lanyard. The print files for the case are on <a href="https://github.com/M5Shark/M5Shark">GitHub</a>.</p></div>
+</section>
+
+<section class="find" id="tools"><div class="all"><h2>107 tools. Find yours.</h2><p>Choose one and the screen shows where it is in the menu. The ones marked “Runs here” open.</p>
+    <div class="seek"><label class="hide" for="q">Search the tools</label><input id="q" type="search" placeholder="camera, router, GPS …" autocomplete="off" spellcheck="false"></div>
+    <div class="chips" id="chips" role="group" aria-label="Show tools from"></div>
+    <p class="hide" id="count" role="status"></p>
+    <ul class="list" id="list"></ul>
+    <p class="none" id="none" hidden>Nothing with that name. Try a shorter word, such as “cam” or “scan”.</p>
+    <p><button type="button" class="btn" id="more"></button></p>
+    <p class="small">Tests that are only for your own network are not in this list. You find them on <a href="https://github.com/M5Shark/M5Shark">GitHub</a>.</p></div>
+  <div class="side"><div class="glass"><div class="lcd" id="two" role="group" aria-label="The M5Shark’s menu"></div></div><p class="path" id="path" role="status"></p></div>
+</section>
+
+<section class="flash" id="flash"><div><h2>Flash it from this page</h2><p>This page installs the firmware on your M5Shark over USB. You need Chrome or Edge on a computer and a USB‑C cable that carries data.</p>
+  <ol id="todo"><li><span><b>Plug it in</b> and switch it on.</span></li><li><span><b>Press Install</b> and choose the port with “USB Serial” or “CH340” in its name.</span></li><li><span><b>Wait until the skull is full.</b> Then the M5Shark starts again by itself.</span></li></ol>
+  <fieldset id="how"><legend class="hide">How to install</legend>
+  <label class="pick"><input type="radio" name="how" value="keep" checked><b>Update</b><span>Keeps your settings and saved networks.</span></label>
+  <label class="pick"><input type="radio" name="how" value="wipe"><b>Clean install</b><span>Wipes the M5Shark first. For one that no longer starts.</span></label></fieldset>
+  <div class="go"><button type="button" class="btn full" id="install">Install R158</button><button type="button" class="btn" id="stop" hidden>Stop</button><button type="button" class="btn" id="watch">Watch a demo</button></div>
+  <p class="stat" id="stat" role="status">R158 is the newest public version, 2.9 MB.</p>
+  <details id="logbox"><summary>Show what happens</summary><pre id="log" tabindex="0" aria-label="Messages from the installer"></pre></details>
+  <p class="small">If your M5Shark already has a newer version, the page says so first and changes nothing. The menu and the skull shown here come with the next version.</p>
+  <p class="small">No computer? Copy update.bin from <a href="https://github.com/M5Shark/M5Shark/releases">GitHub</a> to the memory card and choose Update Firmware on the M5Shark. The firmware is open, so you can also read it and change it.</p></div>
+  <div class="glass"><div class="lcd"><canvas id="burn" width="240" height="320" role="img" aria-label="The M5Shark’s screen with a skull that fills up while the firmware is installed"></canvas></div></div>
+</section>
+
+<section class="app" id="phone"><div><h2>A phone app is on its way</h2>
+  <p>It connects over Bluetooth, shows the M5Shark’s screen while you use it, runs the safety tools, opens your files and installs updates.</p>
+  <p>The iPhone version is being tested now. It is not in the App Store yet, and there is no Android version yet.</p></div>
+  <div class="cut"><img src="img/app.webp" width="600" height="1304" alt="The iPhone app with a pixel M5Shark on green, its battery, firmware and memory card" loading="lazy"></div>
+</section>
+<section class="qa" id="questions"><h2>Questions</h2><div><details open><summary>Do I need a phone or a computer?</summary><p>No. The M5Shark has its own screen and battery and works alone.</p></details><details><summary>Will it find every hidden camera?</summary><p>No. It finds cameras that send over Wi‑Fi. A camera that is switched off, or that only records to a card, sends nothing and stays invisible to it. Treat every result as a clue and look with your own eyes too. If you find something in a rented room, take a photo, tell the host or the police, and do not take it apart.</p></details><details><summary>What does WiFi Body see?</summary><p>Movement. A person who moves changes the Wi‑Fi signal in a room, and the M5Shark reads those changes. It does not see a picture and cannot tell who is there. The breathing estimate is not a medical reading. WiFi Sensing comes with the next firmware update.</p></details><details><summary>Where may I use it?</summary><p>Use the testing tools only on networks and devices that are yours, or that you have permission to test. The rules differ from country to country.</p></details><details><summary>What else do I need?</summary><p>A USB‑C cable for charging, and a microSD card if you want to save files or install updates from the card.</p></details><details><summary>How do I update it?</summary><p><a href="#flash">Flash it from this page</a> with a computer, or copy the file update.bin from GitHub to the microSD card and choose Update Firmware on the device. Very old versions need one update over USB first.</p></details><details><summary>Does it belong to ESP32 Marauder?</summary><p>No. The hardware works with ESP32 Marauder firmware, but M5Shark is a separate project and is not connected to it.</p></details></div></section>
+<section class="end green"><p class="huge" aria-hidden="true">M5Shark V8</p><div><p>US$120. Ships worldwide.</p><a class="btn full" href="https://m5shark.com/products/m5shark-marauder-v8">Buy at m5shark.com</a></div></section>
+</main>
+<footer><nav aria-label="Links"><a href="https://m5shark.com/collections/all">Shop</a><a href="https://github.com/M5Shark/M5Shark">GitHub</a><a href="https://m5shark.com/pages/contact">Contact</a></nav>
+<p>For use on networks and devices that are yours or that you have permission to test.</p></footer>
+<script type="module">
+const DATA = {"w":9,"menus":{"main":{"n":"Shark","up":"","p":0,"t":[["wifi","WiFi","Networks, traffic and movement, on 2.4 and 5 GHz."],["bt","Bluetooth","Bluetooth, Zigbee and Thread devices nearby."],["network","Network","Look inside a network you own and have joined."],["protect","Protect","Warnings when something near you is wrong."],["detect","Detectors","Things that do not want to be seen."],["gps","GPS","Where you are, without a phone signal."],["fun","Fun","For when the work is done."],["device","Device","Settings, files and your shark."]]},"wifi":{"n":"WiFi","up":"main","p":2,"t":[["back","Back",""],["find","Find Networks","See and log the networks around you."],["traffic","Traffic","Watch how busy the air is."],["film:radar","WiFi Radar","Networks around you, placed by signal strength."],["sense","WiFi Sensing","Shows movement through changes in the Wi-Fi signal."],["connect","Connect","Join a network or start your own."]]},"find":{"n":"Find Networks","up":"wifi","p":4,"t":[["back","Back",""],["","Scan AP","Every network on 2.4 and 5 GHz, with channel, signal and protection."],["","Beacon Sniff","The names that routers send out, as they arrive."],["","Probe Request Sniff","Which networks nearby devices are asking for."],["","AP + Client Map","Which device talks to which router."],["","Fox Hunt","Follow one signal until you stand next to it."],["","Wardrive Log","Saves networks together with your GPS position."],["","Upload Wardrive Logs","Sends your saved logs to a mapping site."]]},"traffic":{"n":"Traffic","up":"wifi","p":6,"t":[["back","Back",""],["","WiFi Spectrum","Which channels are busy right now."],["","Channel Summary","The traffic on every channel, ranked."],["","Packet Rate","How much is in the air, second by second."],["","Packet Monitor","A live graph for each kind of packet."],["","PCAP Logger","Saves traffic to the card, to open in Wireshark."]]},"sense":{"n":"WiFi Sensing","up":"wifi","p":8,"t":[["back","Back",""],["","RuView CSI","The raw signal view of one network."],["film:body","WiFi Body","A figure of lines that walks when somebody moves."],["film:breath","Breathing","Breaths per minute when one person sits still. An estimate, not a medical reading."],["film:waves","3D Waves","The last three seconds of the signal as a moving net."],["film:heat","3D Heatmap","The same net, filled in by how strong the change is."],["film:bars","3D Subcarriers","The 52 parts of the signal as columns."]]},"connect":{"n":"Connect","up":"wifi","p":10,"t":[["back","Back",""],["","Join WiFi","Pick a network and type its password."],["","Join Saved WiFi","Goes back to a network it knows."],["","Start AP","Makes the M5Shark a hotspot of its own."],["","Host AP Info","Name and address of that hotspot."],["","Shutdown WiFi","Switches the Wi-Fi radio off."]]},"bt":{"n":"Bluetooth","up":"main","p":12,"t":[["back","Back",""],["","Bluetooth Sniffer","Everything that sends over Bluetooth near you."],["","BLE Radar","Bluetooth devices, placed by signal strength."],["","Fox Hunt","Follow one device until you stand next to it."],["","BLE Spectrum","How busy Bluetooth is around you."],["","BLE GATT Explorer","Reads a device's name, maker, model and battery. It never changes anything."],["","Chameleon Ultra","Works as a remote for your Chameleon Ultra."],["","Zigbee/Thread Sniff","Smart home networks on channels 11 to 26."]]},"network":{"n":"Network","up":"main","p":14,"t":[["back","Back",""],["","LAN Discovery","Finds printers, TVs, cameras, storage and PCs."],["","Ping Scan","Which addresses answer."],["","ARP Scan","Every device on your network, with its hardware address."],["","Port Scan All","Which doors a device leaves open."],["services","Service Scans","Looks for one kind of service at a time."],["","Exposed Services","Services that let anyone in without a password."],["","Router/UPnP Audit","Ports that apps opened on your router by themselves."],["","Rogue DHCP Check","Warns when a second address server answers."],["","Web App Finder","Every web page running on your network."],["","API Exposure Scan","Files and addresses that should not be public."],["","Security Headers","Grades how well a web page protects its visitors."],["","TLS Inspector","Who a certificate is for and when it runs out."]]},"services":{"n":"Service Scans","up":"network","p":18,"t":[["back","Back",""],["","HTTP Scan","Web pages."],["","HTTPS Scan","Encrypted web pages."],["","SSH Scan","Remote command lines."],["","Telnet Scan","Old, unencrypted command lines."],["","FTP Scan","File servers."],["","SMB Scan","Windows shared folders."],["","DNS Scan","Name servers."],["","SMTP Scan","Mail servers."],["","RDP Scan","Windows remote desktops."],["","VNC Scan","Shared screens."],["","MQTT Scan","Smart home message servers."],["","MQTT TLS Scan","The same, encrypted."],["","MySQL Scan","MySQL databases."],["","Postgres Scan","PostgreSQL databases."],["","Redis Scan","Redis databases."]]},"protect":{"n":"Protect","up":"main","p":22,"t":[["back","Back",""],["","Safety Check","One button, 30 seconds, one clear answer."],["","SHARK GUARD (all-in-1)","Runs the Wi-Fi and Bluetooth warnings together."],["film:twin","Evil Twin Watch","Marks copies of a protected network before you join."],["","Evil Twin Scan","One quick look for copied networks."],["film:newdev","New Device Alert","Checks your network every 30 seconds for new devices."],["","WiFi Audit","Grades the protection of every network nearby."],["","Handshake Watch","Notices devices logging in to Wi-Fi."],["","ARP Guard","Warns when somebody poses as your router."],["","DNS/MITM Check","Five tests for a network that changes your pages."],["","BLE Spam Detect","Warns about floods of Bluetooth pop-ups."],["","Pineapple Watch","Looks for a known fake access point device."],["","MultiSSID Watch","One device that pretends to be many networks."],["","Pwnagotchi Watch","Notices a Pwnagotchi nearby."]]},"detect":{"n":"Detectors","up":"main","p":26,"t":[["back","Back",""],["","Drone RID Detector","Drones that broadcast their ID."],["film:cam","Hidden Cam Finder","Cameras that use Wi-Fi, with a meter to walk closer."],["","LAN Camera Finder","Cameras on the network you joined, and if they are open to anyone."],["","Card Skimmer","Bluetooth signs of known card skimmers."],["","Tracker Detect","Trackers that are near you now."],["film:tracker","Tracker Watch","Warns when a tag stays near you for ten minutes."],["","WiFi Followers","Devices that keep showing up around you."],["","Tag Sniffer","Find My tags, as they send."],["","Smart Glasses","Camera glasses nearby."],["","Gadget Finder","Flipper Zero devices nearby."]]},"gps":{"n":"GPS","up":"main","p":30,"t":[["back","Back",""],["","GPS Data","Position, signal and antenna state."],["","GPS Radar","Where your saved point is from here."],["","Satellite Info","Which satellites you see and how strong."],["","IceNav","Guides you to a place, also from a GPX file on the card."],["","Speedometer","Your speed from GPS."],["","Compass","Your direction while you move."],["","GPS Clock","The exact time from the satellites."],["","Nav Compass","An arrow to your saved place."],["","Waypoint","Save a place and find the way back."],["","Add WPT","Save where you are standing now."],["","GPS POI","Mark points of interest in your log."],["","GPS Tracker","Records your route as a GPX file."],["","NMEA Stream","The raw lines from the GPS receiver."]]},"fun":{"n":"Fun","up":"main","p":34,"t":[["back","Back",""],["","Games","Snake, Reaction and Tic Tac Toe on the touch screen."]]},"device":{"n":"Device","up":"main","p":36,"t":[["back","Back",""],["","Phone App","Pairs the M5Shark with your phone."],["","Web Control","Opens the M5Shark in a web browser."],["","Operator Profile","A pixel shark with 12 moods that levels up as you use the tools."],["files","Files","Everything on the memory card."],["","Brightness","How bright the screen is."],["","Theme","Four looks for the whole device."],["","Settings","How the M5Shark behaves."],["","Device Info","Version, memory and battery."],["","Reboot","Starts the M5Shark again."]]},"files":{"n":"Files","up":"device","p":40,"t":[["back","Back",""],["","Card Control","The memory card at a glance."],["","Save/Load Files","Keep a list and bring it back later."],["","Session Report","A summary of everything seen since the start."],["","Update Firmware","Installs a new version from the card."],["","Delete SD Files","Cleans up the card."]]}},"at":{"ready":42,"checking":43,"clear":44,"found":45,"body":46,"breath":47,"waves":48,"heat":49,"bars":50,"games":51,"snake":52,"cam":53,"tracker":54,"twin":55,"newdev":56,"radar":57},"font":{"1":[8,[0,0,6],[7,0,6],[14,0,6],[21,0,6],[28,0,6],[35,0,6],[42,0,6],[49,0,6],[56,0,6],[63,0,6],[70,0,6],[77,0,6],[84,0,6],[91,0,6],[98,0,6],[105,0,6],[112,0,6],[119,0,6],[126,0,6],[133,0,6],[140,0,6],[147,0,6],[154,0,6],[161,0,6],[168,0,6],[175,0,6],[182,0,6],[189,0,6],[196,0,6],[203,0,6],[210,0,6],[217,0,6],[224,0,6],[231,0,6],[0,9,6],[7,9,6],[14,9,6],[21,9,6],[28,9,6],[35,9,6],[42,9,6],[49,9,6],[56,9,6],[63,9,6],[70,9,6],[77,9,6],[84,9,6],[91,9,6],[98,9,6],[105,9,6],[112,9,6],[119,9,6],[126,9,6],[133,9,6],[140,9,6],[147,9,6],[154,9,6],[161,9,6],[168,9,6],[175,9,6],[182,9,6],[189,9,6],[196,9,6],[203,9,6],[210,9,6],[217,9,6],[224,9,6],[231,9,6],[0,18,6],[7,18,6],[14,18,6],[21,18,6],[28,18,6],[35,18,6],[42,18,6],[49,18,6],[56,18,6],[63,18,6],[70,18,6],[77,18,6],[84,18,6],[91,18,6],[98,18,6],[105,18,6],[112,18,6],[119,18,6],[126,18,6],[133,18,6],[140,18,6],[147,18,6],[154,18,6],[161,18,6],[168,18,6],[175,18,6],[182,18,6]],"2":[16,[0,27,6],[7,27,3],[11,27,4],[16,27,9],[26,27,8],[35,27,9],[45,27,9],[55,27,3],[59,27,7],[67,27,7],[75,27,8],[84,27,6],[91,27,3],[95,27,6],[102,27,5],[108,27,7],[116,27,8],[125,27,8],[134,27,8],[143,27,8],[152,27,8],[161,27,8],[170,27,8],[179,27,8],[188,27,8],[197,27,8],[206,27,3],[210,27,3],[214,27,6],[221,27,6],[228,27,6],[0,44,8],[9,44,9],[19,44,8],[28,44,8],[37,44,8],[46,44,8],[55,44,8],[64,44,8],[73,44,8],[82,44,8],[91,44,4],[96,44,8],[105,44,8],[114,44,7],[122,44,10],[133,44,8],[142,44,8],[151,44,8],[160,44,8],[169,44,8],[178,44,8],[187,44,8],[196,44,8],[205,44,8],[214,44,10],[225,44,8],[0,61,8],[9,61,8],[18,61,4],[23,61,7],[31,61,4],[36,61,7],[44,61,9],[54,61,5],[60,61,7],[68,61,7],[76,61,7],[84,61,7],[92,61,7],[100,61,6],[107,61,7],[115,61,7],[123,61,4],[128,61,5],[134,61,6],[141,61,4],[146,61,8],[155,61,7],[163,61,8],[172,61,7],[180,61,8],[189,61,6],[196,61,6],[203,61,5],[209,61,7],[217,61,8],[226,61,8],[0,78,6],[7,78,7],[15,78,7],[23,78,5],[29,78,3],[33,78,5],[39,78,8]],"4":[26,[0,95,5],[6,95,8],[15,95,8],[24,95,19],[44,95,14],[59,95,21],[81,95,17],[99,95,6],[106,95,8],[115,95,8],[124,95,12],[137,95,10],[148,95,7],[156,95,8],[165,95,7],[173,95,8],[182,95,14],[197,95,14],[212,95,14],[0,122,14],[15,122,14],[30,122,14],[45,122,14],[60,122,14],[75,122,14],[90,122,14],[105,122,7],[113,122,7],[121,122,14],[136,122,9],[146,122,14],[161,122,13],[175,122,25],[201,122,16],[218,122,17],[0,149,18],[19,149,18],[38,149,16],[55,149,15],[71,149,19],[91,149,18],[110,149,6],[117,149,13],[131,149,17],[149,149,13],[163,149,21],[185,149,18],[204,149,19],[0,176,16],[17,176,19],[37,176,17],[55,176,16],[72,176,14],[87,176,18],[106,176,15],[122,176,23],[146,176,15],[162,176,16],[179,176,16],[196,176,9],[206,176,13],[220,176,9],[0,203,12],[13,203,13],[27,203,9],[37,203,14],[52,203,15],[68,203,13],[82,203,15],[98,203,14],[113,203,8],[122,203,15],[138,203,15],[154,203,6],[161,203,6],[168,203,12],[181,203,6],[188,203,22],[211,203,15],[0,230,15],[16,230,15],[32,230,15],[48,230,8],[57,230,12],[70,230,7],[78,230,14],[93,230,12],[106,230,18],[125,230,13],[139,230,13],[153,230,12],[166,230,13],[180,230,13],[194,230,13],[208,230,15]]},"col":{"accent":"#00ff00","content":"#73ff73","dim":"#009d00","edge":"#004800","warn":"#6aff31","grey":"#00de00","surface":"#002400","danger":"#8bff00"}};
+const FW = {"version":"R158","dir":"flash/r158/","lib":"flash/esptool-js-0.7.1.js","files":[{"file":"m5shark.bin","name":"firmware","at":65536,"sha256":"f0e3a85fcee3fc9aad91e9f075b3fd995ca0517d0f9339c425a3443d47a08be8"},{"file":"bootloader.bin","name":"bootloader","at":8192,"sha256":"f0cc3970dbf6001eb398e589244047f0731acbc0ded1ccfa952cd7559c083b13"},{"file":"partitions.bin","name":"partition table","at":32768,"sha256":"52595bf0d4b64e3dca58a779bd6a989d7e8cb6bd62d9e6b425844972e1356953"},{"file":"boot_app0.bin","name":"start selector","at":57344,"sha256":"f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"}]};
+const PARTS = [["front",0.46,0.4,0],["front",0.41,0.415,470],["front",0.303,0.1,430],["front",0.612,0.09,430],["front",0.785,0.241,330],["side",0.607,0.611,480],["side",0.357,0.565,480],["back",0.647,0.263,480]];
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(max-width:680px)');
+const picture = src => { const i = new Image(); i.ready = new Promise(r => { i.onload = i.onerror = r; }); i.src = src; return i; };
+const sheet = picture('img/screens.png'), letters = picture('img/letters.png'), COL = DATA.col, MENU = DATA.menus, AT = DATA.at;
+const spot = i => [i % DATA.w * 240, Math.floor(i / DATA.w) * 320];
+const tile = k => [4 + 118 * (k % 2), 40 + 56 * (k >> 1), 114, 51];
+const where = {};                                                       // tool name -> its place in the menu
+for (const [id, m] of Object.entries(MENU)) m.t.forEach((t, i) => { if (t[0] !== 'back' && !where[t[1]]) where[t[1]] = [id, i >> 3, i & 7]; });
+const info = { body: ['WiFi Body', 'A figure walks when somebody moves. It reads changes in the Wi‑Fi signal, it does not see a picture.'], waves: ['3D Waves', 'The last three seconds of the signal as a moving net.'], breath: ['Breathing', 'An estimate when one person sits still. Not a medical device.'], heat: ['3D Heatmap', 'The same net, filled in by how strong the change is.'], bars: ['3D Subcarriers', 'The 52 parts of the signal as columns.'],
+  cam: ['Hidden Cam Finder', 'Looks for cameras that send over Wi‑Fi. Then the bar grows when you walk closer.'], tracker: ['Tracker Watch', 'Warns when an AirTag or another tag stays near you for ten minutes. The minutes run faster here.'], twin: ['Evil Twin Watch', 'Marks an open copy of a protected network, before you join it.'], newdev: ['New Device Alert', 'Looks through your own network every 30 seconds and tells you when somebody new joins.'], radar: ['WiFi Radar', 'The networks around you. The closer to the middle, the stronger the signal.'] };
+const SCAN = { cam: 9.6, tracker: 8, twin: 8.1, newdev: 8.1 };          // the films begin at the interesting part; here is where the search starts
+const FILMS = ['body', 'breath', 'waves', 'heat', 'bars'];                  // pictures of WiFi Sensing; the other films fill the whole screen
+const RUNS = ['Safety Check', 'Games', 'Reboot'];                         // tools that work here without a film
+let moving = !calm;                                                     // the Pause buttons
+const inks = {};
+function ink(color) {                                                   // the device's own letters in one colour
+  if (!inks[color]) { const c = inks[color] = new OffscreenCanvas(letters.naturalWidth, letters.naturalHeight), g = c.getContext('2d'); g.drawImage(letters, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); }
+  return inks[color];
+}
+function write(g, text, x, y, font, color, side = 0) {                  // side: 0 left, .5 middle, 1 right
+  const F = DATA.font[font], h = F[0]; let w = 0; for (const c of text) w += F[c.charCodeAt(0) - 31][2];
+  x = Math.round(x - w * side); for (const c of text) { const [a, b, n] = F[c.charCodeAt(0) - 31]; g.drawImage(ink(color), a, b, n, h, x, y, n, h); x += n; }
+}
+
+class Shark {
+  constructor(root, tell) {
+    root.innerHTML = '<canvas width="240" height="320" aria-hidden="true"></canvas><video muted playsinline preload="auto" aria-hidden="true"></video><div class="keys"></div><i></i>';
+    this.root = root; this.g = $('canvas', root).getContext('2d'); this.film = $('video', root); this.pad = $('.keys', root); this.dot = $('i', root); this.tell = tell; this.seen = false; this.mode = '';
+    new IntersectionObserver(e => { this.seen = e.at(-1).isIntersecting; this.roll(); }, { threshold: .2 }).observe(root);
+    for (const n of ['pointerenter', 'pointerdown', 'keydown']) root.addEventListener(n, () => { this.hand(); });
+    this.pad.addEventListener('keydown', e => this.arrows(e));
+  }
+  hand() { last = this; if (this.script) { this.script = null; } this.used = true; }
+  say(a, b, user) { this.tell?.(a, b, user); }
+  copy(i, x = 0, y = 0, w = 240, h = 320) { const [a, b] = spot(i); this.g.drawImage(sheet, a + x, b + y, w, h, x, y, w, h); }
+  set(mode, tool = '') { this.mode = mode; this.tool = tool; clearInterval(this.clock); clearTimeout(this.soon); this.on = this.force = false; this.film.style.display = 'none'; this.film.pause(); this.film.onended = null; this.mark?.(mode, tool); }
+  keys(list) {
+    const focus = this.pad.contains(document.activeElement);
+    this.pad.replaceChildren(...list.map(([name, x, y, w, h, go, over]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', name);
+      b.style.cssText = `left:${x / 2.4}%;top:${y / 3.2}%;width:${w / 2.4}%;height:${h / 3.2}%`;
+      b.onclick = () => { this.touch(x + w / 2, y + h / 2); go(true); };
+      if (over) { b.onpointerenter = e => e.pointerType === 'mouse' && over(); b.onfocus = () => over(); }
+      return b;
+    }));
+    if (focus) this.pad.firstChild?.focus({ preventScroll: true });
+  }
+  touch(x, y) { this.dot.style.left = x / 2.4 + '%'; this.dot.style.top = y / 3.2 + '%'; this.dot.className = ''; void this.dot.offsetWidth; this.dot.className = 'hit'; }
+
+  menu(id, page = 0, pick = -1, quiet) {
+    this.set('menu'); Object.assign(this, { id, page, pick }); const m = MENU[id], n = Math.min(8, m.t.length - page * 8);
+    this.paint(); const list = [];
+    for (let k = 0; k < n; k++) { const t = m.t[page * 8 + k]; list.push([t[1], ...tile(k), u => this.open(k, u), () => { if (this.pick !== k) { this.pick = k; this.paint(); this.name(t); } }]); }
+    if (page > 0) list.push(['Previous page', 0, 266, 100, 54, () => this.menu(id, page - 1)]);
+    if ((page + 1) * 8 < m.t.length) list.push(['Next page', 140, 266, 100, 54, () => this.menu(id, page + 1)]);
+    this.keys(list); if (!quiet && pick >= 0) this.name(m.t[page * 8 + pick]);
+  }
+  paint() { const i = MENU[this.id].p + this.page * 2; this.copy(i); if (this.pick >= 0) this.copy(i + 1, ...tile(this.pick)); }
+  name(t, user) { if (t[0] === 'back') return; this.say(t[1].replace(' (all-in-1)', ''), t[2], user); }
+  open(k, user) {
+    const id = this.id, t = MENU[id].t[this.page * 8 + k], go = t[0]; this.pick = k; this.paint(); this.name(t, user);
+    if (!go && !RUNS.includes(t[1])) return;                                 // no picture of a screen we do not have
+    clearTimeout(this.soon); this.soon = setTimeout(() => {
+      if (go === 'back') { const up = MENU[id].up, [, p, s] = where[MENU[id].n]; this.menu(up, p, s, true); }
+      else if (go.startsWith('film:')) this.show(go.slice(5));
+      else if (go) this.menu(go);
+      else if (t[1] === 'Games') this.games(); else if (t[1] === 'Reboot') this.start(); else this.check();
+    }, 130);
+  }
+  to(name, quiet) { const w = where[name]; if (w) this.menu(...w, quiet); }
+  back(name) { this.to(name, true); }
+  arrows(e) {
+    if (e.key === 'Escape' && this.mode !== 'boot') { const b = $$('button', this.pad).find(b => b.ariaLabel === 'Back'); if (b) { e.preventDefault(); b.click(); } return; }
+    const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 }[e.key]; if (!d || this.mode !== 'menu') return;
+    const b = $$('button', this.pad), n = b[b.indexOf(document.activeElement) + d]; e.preventDefault(); n?.focus();
+  }
+
+  play(src, x, y, w, h) { const v = this.film; v.style.cssText = `display:none;left:${x / 2.4}%;top:${y / 3.2}%;width:${w / 2.4}%;height:${h / 3.2}%`; this.on = true; if (v.dataset.src !== src) { v.dataset.src = src; v.src = src; } this.roll(); }
+  roll() { const v = this.film; if (!this.on) return; if (this.seen && (moving || this.force || this.mode === 'boot')) { v.style.display = 'block'; v.play().catch(() => {}); } else v.pause(); }      // standing still, the picture behind the film shows
+  show(name, user) {
+    const own = FILMS.includes(name); this.set('film', info[name][0]); this.copy(AT[name]); this.film.loop = true; this.say(...info[name]); const back = () => this.back(info[name][0]), again = () => { this.force = this.on = true; this.film.currentTime = SCAN[name] || 0; this.roll(); };
+    this.play(`img/${name}.mp4`, ...(own ? [0, 46, 240, 234] : [0, 0, 240, 320])); if (this.film.currentTime) this.film.currentTime = 0;
+    this.keys(name === 'radar' ? [['Back', 0, 0, 240, 320, back]] : [['Back', 2, 276, 76, 44, back], own ? ['View: next picture', 82, 276, 76, 44, () => this.show(FILMS[(FILMS.indexOf(name) + 1) % 5])] : ['Start again', 82, 276, 76, 44, again], own ? ['Relearn: start again', 162, 276, 76, 44, again] : ['Stop or go on', 162, 276, 76, 44, () => { if (this.film.paused) { this.force = true; this.roll(); } else this.film.pause(); }]]);
+  }
+  start() {                                                             // the skull, the shark, then the menu
+    this.set('boot'); this.g.fillStyle = '#000'; this.g.fillRect(0, 0, 240, 320); this.film.loop = false; this.say('Starting', 'A skull made of ones and zeros, then the shark.'); const done = () => { if (this.mode === 'boot') { this.menu('main'); this.say('Tap the screen', 'It works like the real one. Or choose a tool.'); this.ready?.(); } };
+    this.soon = setTimeout(() => { this.film.onended = done; this.film.onerror = done; if (this.film.dataset.src === 'img/boot.mp4') this.film.currentTime = 0; this.play('img/boot.mp4', 0, 0, 240, 320); this.soon = setTimeout(() => this.film.currentTime < .1 && done(), 3500); }, 350);
+    this.keys([['Skip the start', 0, 0, 240, 320, done]]);
+  }
+
+  check(auto) {
+    this.set('check', 'Safety Check'); this.copy(AT.ready); if (!auto) this.say('Safety Check', 'Press START. It listens for 30 seconds, here it runs faster.');
+    const idle = [['Back', 2, 276, 76, 44, () => this.back('Safety Check')], ['Start', 82, 276, 76, 44, () => this.listen()]]; this.keys(idle); if (auto) this.soon = setTimeout(() => this.listen(), 900);
+  }
+  listen() {
+    this.set('check', 'Safety Check'); this.copy(AT.checking); this.say('Safety Check', 'Listens to Wi‑Fi and Bluetooth for 30 seconds, then gives one clear answer.'); let t = 0;
+    const tick = () => { if (!this.seen) return; const left = 30 - t; this.g.fillStyle = COL.accent; this.g.fillRect(22, 216, 196 * t / 30, 12); this.g.fillStyle = '#000'; this.g.fillRect(80, 238, 80, 20); write(this.g, `${left} s`, 120, 240, 2, COL.accent, .5); if (t++ >= 30) this.answer(); };
+    tick(); this.clock = setInterval(tick, 170);
+    this.keys([['Back', 2, 276, 76, 44, () => this.back('Safety Check')], ['Stop', 162, 276, 76, 44, () => this.check()]]);
+  }
+  answer() {
+    this.set('check', 'Safety Check'); this.found = !this.found; const f = !this.found; this.copy(f ? AT.found : AT.clear);
+    this.say(f ? 'Look at this' : 'All clear', f ? 'An example: one thing that could be a camera. Hidden Cam Finder helps you walk closer to it.' : 'An example result: nothing found around you.');
+    this.keys([['Back', 2, 276, 76, 44, () => this.back('Safety Check')], ['Start again', 82, 276, 76, 44, () => this.listen()]]);
+  }
+
+  games() { this.set('games', 'Games'); this.copy(AT.games); this.say('Games', 'Snake works here. All three are on the device.'); this.keys([['Snake', 6, 44, 228, 44, () => this.snake()], ['Back', 0, 276, 240, 44, () => this.back('Games')]]); }
+  snake(robot) {                                                        // the same rules, sizes and speed as SharkGames.cpp
+    this.set('snake', 'Games'); const g = this.g, W = 20, H = 18; let body = [[5, 8], [4, 8], [3, 8]], dir = 3, score = 0, food, dead = false;
+    const D = [[0, -1], [0, 1], [-1, 0], [1, 0]], on = (x, y) => body.some(b => b[0] === x && b[1] === y), feed = () => { do food = [Math.random() * W | 0, Math.random() * H | 0]; while (on(...food)); };
+    const cell = ([x, y], c) => { g.fillStyle = c; g.fillRect(x * 12 + 1, y * 12 + 45, 10, 10); }; this.copy(AT.snake); feed();
+    if (!robot) this.say('Snake', phone.matches ? 'Tap the top, bottom, left or right of the screen to turn.' : 'Turn with the arrow keys, or tap the edges of the screen.');
+    const turn = d => { if (dead) return this.snake(); if ((d ^ 1) !== dir) want = d; }; let want = 3; this.turn = turn;
+    const over = () => { dead = true; this.best = Math.max(this.best || 0, score); write(g, 'GAME OVER', 120, 137, 4, COL.warn, .5); write(g, `Score: ${score}  Best: ${this.best}`, 120, 182, 2, COL.content, .5); write(g, 'tap to retry', 120, 216, 1, COL.dim, .5); this.say('Game over', `Score ${score}. Tap to play again.`, true); };
+    this.clock = setInterval(() => {
+      if (dead || !this.seen || (!moving && robot)) return;
+      if (robot) { const h = body[0], free = [0, 1, 2, 3].filter(d => (d ^ 1) !== dir).map(d => [d, h[0] + D[d][0], h[1] + D[d][1]]).filter(([, x, y]) => x >= 0 && y >= 0 && x < W && y < H && !on(x, y)).sort((a, b) => Math.abs(a[1] - food[0]) + Math.abs(a[2] - food[1]) - Math.abs(b[1] - food[0]) - Math.abs(b[2] - food[1])); if (free[0]) want = free[0][0]; }
+      dir = want; const h = [body[0][0] + D[dir][0], body[0][1] + D[dir][1]];
+      if (h[0] < 0 || h[1] < 0 || h[0] >= W || h[1] >= H || on(...h)) return over();
+      const ate = h[0] === food[0] && h[1] === food[1]; if (ate) { score++; feed(); } else cell(body.pop(), '#000'); body.unshift(h);
+      cell(food, COL.warn); body.forEach((b, i) => cell(b, i ? COL.content : COL.accent));
+      g.fillStyle = '#000'; g.fillRect(0, 262, 240, 28); write(g, `Score: ${score}`, 6, 270, 2, COL.dim); write(g, `Len: ${body.length}`, 234, 270, 2, COL.dim, 1);
+    }, 150);
+    this.keys([['Up', 0, 0, 240, 100, () => turn(0)], ['Left', 0, 100, 120, 120, () => turn(2)], ['Right', 120, 100, 120, 120, () => turn(3)], ['Down', 0, 220, 240, 72, () => turn(1)], ['Back', 0, 292, 240, 28, () => this.games()]]);
+  }
+
+  run(name, robot) {                                                    // starts a tool without going through the menu
+    if (name === 'Safety Check') this.listen(); else if (name === 'Games') { this.snake(robot); if (robot) this.say('Snake', 'Playing by itself. Tap the screen to take over.'); } else { const [id, p, k] = where[name]; this.show(MENU[id].t[p * 8 + k][0].slice(5)); }
+  }
+  async demo() {                                                        // shows one tool after the other until somebody touches it
+    const me = this.script = {}, wait = (ms, step) => new Promise((ok, no) => { let gone = 0; const t = setInterval(() => { if (this.script !== me) { clearInterval(t); step?.(0); no(); } else if (this.seen && moving) { gone += 100; step?.(gone / ms); if (gone >= ms) { clearInterval(t); step?.(0); ok(); } } }, 100); });
+    try { for (;;) {
+      await wait(1500); for (const [name, ms] of [['Safety Check', 8200], ['Hidden Cam Finder', 9600], ['Tracker Watch', 8000], ['Evil Twin Watch', 6000], ['WiFi Body', 7000], ['WiFi Radar', 5800], ['New Device Alert', 6000], ['Games', 8000]]) { this.run(name, true); await wait(ms, p => this.progress?.(name, p)); }
+      this.menu('main'); this.say('Tap the screen', 'It works like the real one. Or choose a tool.');
+    } } catch {}
+  }
+}
+let last = null;
+document.addEventListener('keydown', e => { const d = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3 }[e.key]; if (d === undefined || !last || last.mode !== 'snake' || !last.seen || e.target.matches?.('input,textarea')) return; e.preventDefault(); last.hand(); last.turn(d); });
+
+// the first screen
+const read = $('#read'), tag = $('#tag'), tiles = $$('#menu button'), one = new Shark($('#one'), (a, b) => { read.setAttribute('aria-live', one.script ? 'off' : 'polite'); $('b', read).textContent = a; $('span', read).textContent = b; });
+one.used = false; one.ready = () => { if (!one.used && moving) one.demo(); };
+one.mark = (mode, tool) => { tiles.forEach(b => { const on = b.dataset.run === tool; if (on === b.classList.contains('on')) return; b.className = on ? 'on' : ''; }); tag.textContent = mode === 'film' ? (tool.startsWith('3D') || tool === 'WiFi Body' || tool === 'Breathing' ? 'Drawn from a simulated signal.' : 'An example with made-up names.') : mode === 'check' ? 'An example. It runs faster here.' : ''; };
+one.progress = (name, p) => tiles.find(b => b.dataset.run === name).style.setProperty('--p', p);
+const show = () => { const g = $('.desk .glass'), r = g.getBoundingClientRect(); if (r.top < 40 || r.bottom > innerHeight + 40) g.scrollIntoView({ block: 'start' }); };      // on a phone the screen comes back into view
+tiles.forEach(b => b.onclick = () => { one.hand(); one.run(b.dataset.run); show(); });
+$('#menu').onkeydown = e => { const across = getComputedStyle($('#menu')).gridTemplateColumns.split(' ').length, d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across }[e.key], n = tiles[tiles.indexOf(document.activeElement) + d]; if (n && one.mode !== 'snake') { e.preventDefault(); n.focus(); } };
+$('#power').onclick = () => { one.hand(); one.start(); show(); };
+sheet.ready.then(() => { if (calm) one.menu('main'); else one.start(); });
+$$('.pause').forEach(b => { if (calm) b.textContent = 'Play'; b.onclick = () => { moving = !moving; b.textContent = moving ? 'Pause' : 'Play'; one.roll(); two.roll(); three.roll(); if (moving && one.mode === 'menu' && !one.script) one.demo(); }; });
+
+// icons cut out of the device's own menu
+const face = (i, [id, p, k]) => { i.style.setProperty('--x', k); i.style.setProperty('--y', MENU[id].p / 2 + p); };      // the place in img/icons.png (see icons.py)
+$$('[data-icon]').forEach(i => { i.setAttribute('aria-hidden', 'true'); face(i, where[i.dataset.icon]); });
+
+// the links on top: which part you are in, and the menu on small screens
+const nav = $('#nav'), links = $$('a', nav), open_ = $('#open'), fold = on => { nav.classList.toggle('on', on); open_.setAttribute('aria-expanded', String(on)); open_.textContent = on ? 'Close' : 'Menu'; };
+open_.onclick = () => fold(!nav.classList.contains('on')); nav.onclick = e => { if (e.target.closest('a')) fold(false); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('on')) { fold(false); open_.focus(); } if (e.key === '/' && !e.target.matches?.('input,textarea') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); $('#q').focus(); } });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.bar') && nav.classList.contains('on')) fold(false); });
+let tick = 0; const here = () => { tick = 0; let at = null; for (const a of links) if ($(a.hash).getBoundingClientRect().top < innerHeight * .5) at = a; for (const a of links) a === at ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); };
+addEventListener('scroll', () => { tick ||= requestAnimationFrame(here); }, { passive: true }); here();
+
+// the parts: the photo moves to the one you choose
+const view = $('#view'), shots = $$('.shot', view), mark = $('#mark'), keys_ = $$('#parts button'); let part = 0;
+const aim = i => { part = i; const [of, x, y, wide] = PARTS[i], W = view.clientWidth, H = view.clientHeight; if (!W) return;
+  for (const m of shots) { const w = +m.dataset.w, h = +m.dataset.h, on = m.dataset.of === of, fit = Math.min(W / w, H / (of === 'front' && m === shots[0] ? 1120 : h)), k = on && wide ? Math.max(W / wide, m === shots[0] ? 0 : H / h, .8) : fit;
+    const room = (all, size, at) => all >= size ? Math.max(Math.min(size / 2 - at, 0), size - all) : (size - all) / 2, l = room(w * k, W, x * w * k), t = !wide && m === shots[0] ? 0 : room(h * k, H, y * h * k);
+    m.style.width = w + 'px'; m.style.height = h + 'px'; m.style.transform = `translate(${l}px,${t}px) scale(${k})`; m.classList.toggle('on', on); if (on) { mark.style.transform = `translate(${l + x * w * k}px,${t + y * h * k}px)`; mark.style.opacity = wide ? 1 : 0; } }
+  keys_.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i))); };
+keys_.forEach((b, i) => { b.onclick = () => aim(i); }); new ResizeObserver(() => aim(part)).observe(view);
+// the photo of the front starts up again and again
+const three = new Shark($('#three')); three.pad.remove(); three.ready = () => { three.soon = setTimeout(() => moving && three.start(), 6000); }; three.keys = () => {};
+new IntersectionObserver((e, eye) => { if (e.at(-1).isIntersecting) { eye.disconnect(); sheet.ready.then(() => { three.menu('main'); if (moving) three.start(); }); } }, { threshold: .3 }).observe(view);
+
+// all tools, with a second screen that shows where each one is
+const two = new Shark($('#two')), side = $('.side'), path = $('#path'); let picked = null; sheet.ready.then(() => two.menu('main'));
+const way = ([id], n) => { const p = [n]; while (id !== 'main') { p.unshift(MENU[id].n); id = MENU[id].up; } return p.join(' > '); };
+const top_ = id => { while (MENU[id].up && MENU[id].up !== 'main') id = MENU[id].up; return id; };
+const tools = Object.entries(MENU).flatMap(([id, m]) => m.t.map((t, i) => [...t, [id, i >> 3, i & 7]]).filter(t => t[0] !== 'back' && !MENU[t[0]]).map(t => ({ w: t[3], n: t[1], x: !!t[0] || RUNS.includes(t[1]), d: t[2], g: top_(id), s: (t[1] + ' ' + t[2] + ' ' + m.n + ' ' + MENU[top_(id)].n).toLowerCase().replace(/[‑-]/g, '') })));
+const q = $('#q'), chips = $('#chips'), list = $('#list'), more = $('#more'); let group = '', all = false, first = null;
+for (const [id, name] of [['', 'All'], ['runs', 'Runs here'], ...MENU.main.t.map(t => [t[0], t[1]])]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.setAttribute('aria-pressed', String(id === '')); b.onclick = () => { group = id; all = false; picked = null; $$('button', chips).forEach(o => o.setAttribute('aria-pressed', String(o === b))); two.menu(MENU[id] ? id : 'main'); path.textContent = ''; draw(); }; chips.append(b); }
+function draw() {
+  const words = q.value.toLowerCase().replace(/[‑-]/g, '').split(/\s+/).filter(Boolean), hits = tools.filter(t => (!group || (group === 'runs' ? t.x : t.g === group)) && words.every(w => t.s.includes(w)));
+  if (words.length) hits.sort((a, b) => b.n.toLowerCase().includes(words[0]) - a.n.toLowerCase().includes(words[0]));
+  first = hits[0]; const few = all || hits.length <= 14 ? hits : hits.slice(0, 12);
+  list.replaceChildren(...few.map(t => { const li = document.createElement('li'), b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'), h = document.createElement('b'), d = document.createElement('span'); b.type = 'button'; i.className = 'px'; h.textContent = t.n; d.textContent = t.d; s.append(h, d); const at = document.createElement('em'); at.className = 'at'; at.textContent = way(t.w, t.n); if (t.x) { const e = document.createElement('em'); e.textContent = 'Runs here'; s.append(e); } s.append(at); b.append(i, s); li.append(b); face(i, t.w);
+    const on = () => { if (picked === t && b.className) return; picked = t; $$('.on', list).forEach(o => o.className = ''); b.className = 'on'; two.menu(...t.w); path.textContent = way(t.w, t.n); }; b.onclick = () => { picked = null; on(); if (!t.x) return; const s = side.offsetParent ? two : one; if (s === one) { one.hand(); one.menu(...t.w); $('.desk .glass').scrollIntoView({ block: 'start' }); } clearTimeout(s.soon); s.touch(tile(t.w[2])[0] + 57, tile(t.w[2])[1] + 25); s.soon = setTimeout(() => s.open(t.w[2], true), s === one ? 900 : 450); }; b.onfocus = on; b.onpointerenter = e => e.pointerType === 'mouse' && on(); return li; }));
+  $('#none').hidden = hits.length > 0; $('#count').textContent = `${hits.length} tools`; more.hidden = few.length === hits.length; more.textContent = `Show all ${hits.length} tools`;
+}
+let typing; q.oninput = () => { all = false; if (q.value && group) { group = ''; $$('button', chips).forEach((o, i) => o.setAttribute('aria-pressed', String(!i))); } draw(); clearTimeout(typing); typing = setTimeout(() => { if (q.value && first) { two.menu(...first.w); path.textContent = way(first.w, first.n); } }, 200); };
+more.onclick = () => { const n = list.children.length; all = true; draw(); list.children[n]?.firstChild.focus({ preventScroll: true }); };
+draw();
+// Installs the firmware over USB (Web Serial). Written in small pieces: the M5Shark's USB chip sometimes goes quiet in the middle,
+// then the page opens the port again and goes on with the piece that is missing.
+{
+  const sleep = ms => new Promise(r => setTimeout(r, ms)), PIECE = 0x10000, TRIES = 60;
+  const button = $('#install'), watch = $('#watch'), stop = $('#stop'), stat = $('#stat'), logs = $('#log'), how = $('#how'), g = $('#burn').getContext('2d'), skull = picture('img/skull.png');
+  const say = t => { stat.textContent = t; }, log = t => { logs.textContent = (logs.textContent + t).slice(-30000); logs.scrollTop = logs.scrollHeight; };
+  const terminal = { clean() {}, write: log, writeLine: t => log(t + '\n') };
+  let demo = null, note = '', share = 0, word = 'READY', busy = false, halt = false, job = null, port = null, loader = null, wire = null, lib = null, code = null, plugged = () => {}, pulse = 0, drop = () => {};
+
+  function paint() {                                                    // the skull fills from the chin up
+    g.fillStyle = '#000'; g.fillRect(0, 0, 240, 320); g.imageSmoothingEnabled = false;
+    g.globalAlpha = busy || share ? .28 : 1; g.drawImage(skull, 0, -24); g.globalAlpha = 1;
+    const top = Math.round(253 - 246 * share); if (share) g.drawImage(skull, 0, top + 24, 240, 254 - top, 0, top, 240, 254 - top);
+    for (let i = 0; i < 24; i++) { g.fillStyle = i < Math.floor(share * 24 + .001) ? COL.accent : COL.edge; g.fillRect(12 + i * 9, 268, 7, 10); }
+    write(g, word, 12, 290, 2, COL.accent); write(g, busy || share ? `${Math.floor(share * 100)}%` : FW.version, 228, 290, 2, COL.accent, 1);
+  }
+  Promise.all([skull.ready, letters.ready]).then(paint);
+  const burn = (w, s = share) => { word = w; share = s; pulse = Date.now(); paint(); };
+  const todo = $$('#todo li'), step = n => todo.forEach((l, i) => l.className = i === n ? 'now' : '');
+  const again = () => { burn('WAITING'); say(share ? `The connection stopped at ${Math.floor(share * 100)}%. Unplug the M5Shark and plug it in again. The page goes on by itself.` : 'No answer yet. Check that the M5Shark is switched on, then unplug it and plug it in again.'); };
+
+  function md5(d) {
+    const K = md5.K ||= Uint32Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32)), S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], n = d.length, blocks = (n + 8 >>> 6) + 1, M = new Uint32Array(blocks * 16), r = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+    for (let i = 0; i < n; i++) M[i >> 2] |= d[i] << i % 4 * 8; M[n >> 2] |= 0x80 << n % 4 * 8; M[blocks * 16 - 2] = n * 8;
+    for (let b = 0; b < blocks; b++) { let [A, B, C, D] = r; for (let i = 0; i < 64; i++) { let F, k; if (i < 16) { F = B & C | ~B & D; k = i; } else if (i < 32) { F = D & B | ~D & C; k = (5 * i + 1) % 16; } else if (i < 48) { F = B ^ C ^ D; k = (3 * i + 5) % 16; } else { F = C ^ (B | ~D); k = 7 * i % 16; } F = F + A + K[i] + M[b * 16 + k] >>> 0; A = D; D = C; C = B; const s = S[(i >> 4) * 4 + i % 4]; B = B + (F << s | F >>> 32 - s) >>> 0; } r[0] += A; r[1] += B; r[2] += C; r[3] += D; for (let i = 0; i < 4; i++) r[i] >>>= 0; }
+    return r.flatMap(v => [0, 8, 16, 24].map(s => (v >>> s & 255).toString(16).padStart(2, '0'))).join('');
+  }
+  const sha = async d => [...new Uint8Array(await crypto.subtle.digest('SHA-256', d))].map(b => b.toString(16).padStart(2, '0')).join('');
+  async function files() {                                              // load and check every file before anything is written
+    if (code) return code; const out = {};
+    for (const f of FW.files) { const r = await fetch(FW.dir + f.file); if (!r.ok) throw new Error(`The file ${f.file} could not be loaded.`); const d = new Uint8Array(await r.arrayBuffer()); if (await sha(d) !== f.sha256) throw new Error(`The file ${f.file} is damaged. Reload the page and try again.`); out[f.file] = d; log(`${f.file}: ${d.length} bytes, checked\n`); }
+    return code = out;
+  }
+  async function close() { try { await Promise.race([wire?.disconnect(), sleep(2500)]); } catch {} wire = loader = null; }
+  async function open(baud) {
+    const { ESPLoader, Transport, CustomReset } = lib; wire = new Transport(port, false);
+    const reset = d => `D0|R1|W120|D1|R0|W${d}|D0`;                      // the timing that works with the CH340 on this board
+    loader = new ESPLoader({ transport: wire, baudrate: baud, romBaudrate: 115200, terminal, debugLogging: false, resetConstructors: { classicReset: (t, d) => new CustomReset(t, reset(Math.max(d, 50) + 100)) } });
+    return loader.main('default_reset');
+  }
+  const wrong = new Error(), keep = new Error(); let sure = false;
+  // What is on the M5Shark now? Every build carries its own fingerprint, so a newer or a test build is never replaced without asking, even when its number is the same.
+  async function installed(mine) {
+    const page = async at => { const d = await alive(loader.readFlash(at, 0x1000, () => { pulse = Date.now(); })); if (d.length !== 0x1000) throw new Error('The answer was too short.'); return d; }, u32 = (d, o) => new DataView(d.buffer, d.byteOffset).getUint32(o, true);
+    const [a, b] = [await page(0xe000), await page(0xf000)].map(d => { const n = u32(d, 0), state = u32(d, 24); return n === 0xffffffff || state === 3 || state === 4 ? 0 : n; }), slot = Math.max(a, b) ? (Math.max(a, b) - 1) % 2 : 0;     // two places for firmware: which one starts
+    let at = 0x10000; if (slot) { const t = await page(0x8000); for (let o = 0; o < 0xC00 && t[o] === 0xAA && t[o + 1] === 0x50; o += 32) if (t[o + 2] === 0 && t[o + 3] === 0x11) at = u32(t, o + 4); }
+    const app = new Uint8Array(0x2000); app.set(await page(at)); app.set(await page(at + 0x1000), 0x1000); if (app[0] !== 0xE9 || u32(app, 0x20) !== 0xABCD5432) return '';
+    if (app.subarray(0xB0, 0xD0).every((v, i) => v === mine[0xB0 + i])) return '';
+    const has = +(/(?:^|[^A-Za-z0-9])R(\d{3})(?![A-Za-z0-9])/.exec(Array.from(app, c => String.fromCharCode(c)).join(''))?.[1] || 0), own = +FW.version.slice(1); log(`On the device: ${has ? 'R' + has : 'other firmware'}, place ${slot + 1}\n`);
+    return has > own ? `This M5Shark has R${has}, which is newer than ${FW.version}.` : has === own ? `This M5Shark has another ${FW.version} than the public one, probably a newer test version.` : '';
+  }
+  async function check(mine) {
+    for (let i = 0; ; i++) try { return await installed(mine); } catch (e) { log(`${e.message || e}\n`); await close(); await connect(); if (i) return 'The page could not read which version is on this M5Shark.'; }
+  }
+  const restart = async () => { await wire.setDTR(false); await wire.setRTS(true); await sleep(150); await wire.setRTS(false); };
+  async function connect() {                                            // also after the cable was pulled out
+    for (let i = 0; i < TRIES; i++) {
+      if (halt) throw new Error('stopped');
+      try { const chip = await open(i % 2 ? 115200 : 460800); if (!/C5/i.test(chip)) { wrong.message = `This is a ${chip.split(' (')[0]}, not an M5Shark V8. Nothing was written.`; throw wrong; } return; }
+      catch (e) {
+        await close(); if (e === wrong) throw e; log(`${e.message || e}\n`); if (halt) throw new Error('stopped');
+        if (i === 0) again();
+        await Promise.race([sleep(i ? 1500 : 300), new Promise(r => { plugged = r; })]);
+        const open_ = await navigator.serial.getPorts(), a = port.getInfo?.() || {}; if (!open_.includes(port)) port = open_.find(p => p.getInfo().usbVendorId === a.usbVendorId && p.getInfo().usbProductId === a.usbProductId) || port;
+      }
+    }
+    throw new Error('The M5Shark does not answer. Try another cable or another USB port, then press the button again.');
+  }
+  function alive(work) {                                                // gives up when the cable is pulled or nothing moves for 8 seconds
+    work.catch(() => {}); let t; pulse = Date.now();
+    const quiet = new Promise((_, no) => { drop = () => no(new Error('The cable was pulled out.')); t = setInterval(() => { const s = Date.now() - pulse; if (s > 8000) no(new Error('Nothing moved for 8 seconds.')); else if (s > 3000 && !halt) say(`It went quiet at ${Math.floor(share * 100)}%. Waiting a moment …`); }, 500); });
+    quiet.catch(() => {}); return Promise.race([work, quiet]).finally(() => { clearInterval(t); drop = () => {}; });
+  }
+  function plan(wipe, code) {                                           // the start selector comes last, so a half-written firmware is never chosen
+    const list = []; for (const f of FW.files) { const d = code[f.file]; for (let o = 0; o < d.length; o += PIECE) list.push({ name: f.name, at: f.at + o, data: d.subarray(o, o + PIECE) }); }
+    return { wipe, wiped: false, list, next: 0, size: list.reduce((n, p) => n + p.data.length, 0), done: 0 };
+  }
+  async function install() {
+    if (busy) return; demo = null; step(0); halt = false; const wipe = $('input[value=wipe]').checked;
+    try { port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x303a }, { usbVendorId: 0x10c4 }] }); }
+    catch (e) { say(e.name === 'NotFoundError' ? 'No port chosen. If the list was empty, check the cable and the power button.' : 'The browser did not allow USB on this page.'); return; }
+    const asked = sure; sure = false; busy = true; watch.disabled = button.disabled = how.disabled = true; stop.hidden = false; const leave = e => e.preventDefault(); addEventListener('beforeunload', leave);
+    try {
+      say('Loading the firmware …'); burn('LOADING'); lib ||= await import(new URL(FW.lib, document.baseURI).href); const data = await files();
+      if (!job || job.wipe !== wipe) job = plan(wipe, data); share = job.done / job.size;
+      say('Connecting to the M5Shark …'); burn('CONNECT'); step(1); await connect();
+      if (!asked && !job.done && !job.wiped) { say('Looking at the version on the M5Shark …'); const has = await check(data[FW.files.find(f => f.at === 0x10000).file]); if (has) { await restart(); job = null; sure = true; keep.message = `${has} Nothing was changed. Installing ${FW.version} replaces it, and functions that ${FW.version} does not have are gone.`; throw keep; } }
+      if (job.wipe && !job.wiped) { say('Wiping the M5Shark. This takes a moment …'); burn('WIPING'); await loader.eraseFlash(); job.wiped = true; }
+      while (job.next < job.list.length) {
+        const p = job.list[job.next]; if (halt) throw new Error('stopped'); say(`Writing the ${p.name}. Leave the cable in.`); burn('WRITING'); step(2);
+        try {
+          await alive(loader.writeFlash({ fileArray: [{ data: p.data, address: p.at }], flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep', eraseAll: false, compress: true, calculateMD5Hash: md5, reportProgress: (_, a, b) => burn('WRITING', (job.done + p.data.length * .98 * a / b) / job.size) }));
+          job.next++; job.done += p.data.length; burn('WRITING', job.done / job.size);
+        } catch (e) { log(`${e.message || e}\n`); share = job.done / job.size; await close(); await connect(); }
+      }
+      await restart(); job = null; burn('DONE', 1); say(`Done. ${FW.version} is installed and checked, and the M5Shark starts again now.`);
+    } catch (e) {
+      const begun = job && (job.done || job.wiped), at = begun ? ' Press the button again to go on from here.' : '';
+      if (e === keep) { burn('READY', 0); say(e.message); } else if (halt) { burn('STOPPED'); say(begun ? `Stopped at ${Math.floor(share * 100)}%. The M5Shark does not start until the firmware is complete. Press the button again to go on from here.` : 'Stopped. Nothing was written.'); } else { burn('STOPPED'); say((e.message || String(e)) + at); log(`${e.stack || e}\n`); }
+    }
+    step(-1); await close(); busy = false; watch.disabled = false; button.disabled = how.disabled = false; stop.hidden = true; button.textContent = job?.done || job?.wiped ? 'Go on' : sure ? 'Install anyway' : `Install ${FW.version}`; paint(); if (sure) stat.scrollIntoView({ block: 'nearest' }); removeEventListener('beforeunload', leave);
+  }
+  // a demo of the same screen, without a device
+  const idle = stat.textContent;
+  watch.onclick = async () => {
+    if (busy) return; const me = demo = {}, on = () => demo === me && !busy, wait = async ms => { await sleep(ms); if (!on()) throw 0; }; watch.textContent = 'Start again';
+    const real = share; try {
+      say('Demo, nothing is installed. First you plug it in.'); step(0); burn('READY', 0); await wait(1500); say('Demo, nothing is installed. You press Install and choose the port.'); step(1); burn('CONNECT', 0); await wait(1700);
+      say('Demo, nothing is installed. The skull fills while the firmware is written.'); step(2); for (let i = 0; i <= 100; i++) { burn('WRITING', i / 100); await wait(calm ? 25 : 55); }
+      say('Demo, nothing is installed. Now the M5Shark would start again.'); burn('DONE', 1); await wait(3500); step(-1); burn('READY', 0); say(note || idle); watch.textContent = 'Watch a demo'; demo = null;
+    } catch { if (demo === null || busy) { share = real; watch.textContent = 'Watch a demo'; } }
+  };
+  button.onclick = install; stop.onclick = () => { halt = true; plugged(); say('Stopping …'); };
+  const policy = document.permissionsPolicy || document.featurePolicy, framed = 'serial' in navigator && policy && !policy.allowsFeature('serial');
+  if (!('serial' in navigator) || framed) { button.hidden = how.hidden = true; watch.classList.add('full'); say(note = framed ? 'This preview cannot use USB, so the Install button is hidden here. It is there when the page has its own website. The demo works everywhere.' : 'This browser cannot use USB. Open the page in Chrome or Edge on a computer to install. The demo works everywhere.'); }
+  else { navigator.serial.addEventListener('connect', () => plugged()); navigator.serial.addEventListener('disconnect', () => { if (busy) { drop(); again(); } }); }
+}
+</script>
+</body>
+</html>

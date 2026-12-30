@@ -11,7 +11,7 @@ PROGMEM static String espressif_macs[] = {
   "fc:f5:c4"};
 
 // Retained for non-R8 targets and as an in-source fallback/reference.  The R8
-// build uses the generated ASCII-terminal pack included at the end of this file.
+// build uses the icons of tools/icons/draw.py, included at the end of this file.
 PROGMEM static const unsigned char classic_menu_icons[][66] = {
     {0xFF, 0xFF, 0x3F, 0xFF, 0xFF, 0x3F, 0xFF, 0xFF, 0x37, 0xFF, 0xFF, 0x3A, // Attack: 0
     0xFF, 0xFF, 0x39, 0xFF, 0xBF, 0x3C, 0xFF, 0x7F, 0x3E, 0xFF, 0x2F, 0x3F, 
@@ -257,7 +257,7 @@ PROGMEM static const unsigned char classic_menu_icons[][66] = {
 };
 
 #ifdef MARAUDER_V8
-  #include "SharkAsciiIcons.h"
+  #include "SharkIcons.h"
 #else
   #define menu_icons classic_menu_icons
 #endif

@@ -1,4 +1,5 @@
 #include "SharkWeb.h"
+#include "SharkLink.h"
 
 #if defined(HAS_SCREEN) && defined(MARAUDER_V8)
 
@@ -49,14 +50,15 @@ namespace {
     {"Packet Rate", "wifi", WIFI_SCAN_PACKET_RATE, 0xFD20},
     {"Deauth Guard", "defense", WIFI_SCAN_DEAUTH, 0xF800},
     {"Handshake Watch", "defense", WIFI_SCAN_EAPOL, 0x881F},
-    {"PCAP Logger", "defense", WIFI_SCAN_RAW_CAPTURE, 0xFFFF},
-    {"Drone RID Detector", "defense", SHARK_DRONE_RID_SCAN, 0x07E0},
+    {"PCAP Logger", "wifi", WIFI_SCAN_RAW_CAPTURE, 0xFFFF},
+    {"Drone RID Detector", "flock", SHARK_DRONE_RID_SCAN, 0x07E0},
     #ifdef HAS_BT
-      {"Tracker Detect", "ble", BT_SCAN_AIRTAG_MON, 0xFFFF},
-      {"Card Skimmer", "ble", BT_SCAN_SKIMMERS, 0xF81F},
+      {"Tracker Detect", "flock", BT_SCAN_AIRTAG_MON, 0xFFFF},
+      {"Card Skimmer", "flock", BT_SCAN_SKIMMERS, 0xF81F},
     #endif
+    {"Shark Guard", "defense", SHARK_WEB_APP_GUARD, 0x07E0},
     {"WiFi Radar", "wifi", SHARK_WEB_APP_WIFI_RADAR, 0x07E0},
-    {"RuView CSI", "defense", SHARK_RUVIEW_CSI, 0x07E0},
+    {"RuView CSI", "wifi", SHARK_RUVIEW_CSI, 0x07E0},
     #ifdef HAS_GPS
       {"GPS Sky View", "gps", SHARK_WEB_APP_GPS_RADAR, 0x07E0},
     #endif
@@ -73,7 +75,7 @@ namespace {
       {"BLE Name Rotator", "prank", SHARK_WEB_APP_BLE_ROTATOR, 0x07FF},
       {"BLE Advertiser", "prank", SHARK_WEB_APP_BLE_ADVERT, 0x07E0},
       {"BLE Beacon", "prank", SHARK_WEB_APP_BLE_BEACON, 0xFD20},
-      {"BLE Radar", "prank", SHARK_WEB_APP_BLE_RADAR, 0x07E0},
+      {"BLE Radar", "ble", SHARK_WEB_APP_BLE_RADAR, 0x07E0},
       {"BLE Hunt", "prank", SHARK_WEB_APP_BLE_HUNT, 0xF81F},
     #endif
   };
@@ -86,7 +88,7 @@ namespace {
     #ifdef HAS_BT
       "tracker-detect", "card-skimmer",
     #endif
-    "wifi-radar", "ruview-csi",
+    "shark-guard", "wifi-radar", "ruview-csi",
     #ifdef HAS_GPS
       "gps-radar",
     #endif
@@ -199,10 +201,11 @@ String SharkWeb::themeListJson() {
   return out + "]";
 }
 
-String SharkWeb::toolListJson() {
+String SharkWeb::toolListJson(bool pranks) {
   String out = "[";
   for (uint8_t i = 0; i < SHARK_WEB_TOOL_COUNT; i++) {
-    if (i) out += ',';
+    if (!pranks && !strcmp(SHARK_WEB_TOOLS[i].cat, "prank")) continue;   // the phone app has none
+    if (out.length() > 1) out += ',';
     out += "{\"mode\":" + String(SHARK_WEB_TOOLS[i].mode) + ",\"cat\":\"" + SHARK_WEB_TOOLS[i].cat + "\"" +
            ",\"c\":\"" + hexColor(SHARK_WEB_TOOLS[i].color) + "\",\"name\":\"" +
            jsonEscape(SHARK_WEB_TOOLS[i].name) + "\"}";
@@ -657,6 +660,177 @@ void SharkWeb::refreshScanCache() {
     scan_cache = out;
   }
   scan_age = millis();
+}
+
+// Keeps the join list fresh while only the Bluetooth link is up.
+void SharkWeb::collectScan() {
+  if (scan_await && WiFi.scanComplete() != WIFI_SCAN_RUNNING) {
+    refreshScanCache();
+    scan_await = false;
+    if (scan_own_radio) { WiFi.mode(WIFI_OFF); scan_own_radio = false; }
+  }
+  if (!scan_await && millis() - scan_kick > 10000) {
+    if (WiFi.getMode() == WIFI_MODE_NULL) { scan_own_radio = WiFi.mode(WIFI_STA); if (!scan_own_radio) return; }
+    scan_await = WiFi.scanNetworks(true, true) == WIFI_SCAN_RUNNING;
+    scan_kick = millis();
+  }
+}
+
+uint16_t SharkWeb::serve(const sharklink::Request& r, String& out, After& after, bool in_tool, bool can_back) {
+  const String path = r.path;
+  const bool post = r.method == 'P';
+  char v[128];
+  auto text = [&](const char* n) { return sharklink::value(r.form, n, v, sizeof(v)); };
+  auto number = [&](const char* n, long& x) {
+    if (!text(n)) return false;
+    char* e; x = strtol(v, &e, 10); return *v && !*e;
+  };
+  const uint8_t m = wifi_scan_obj.currentScanMode;
+  const bool busy = in_tool || (m != WIFI_SCAN_OFF && m != WIFI_CONNECTED && m != SHOW_INFO);
+  auto status = [&]() {
+    String s = menu_function_obj.screenStateJson();
+    #ifdef HAS_BT
+      if (shark_link_obj.locked()) s = String("\"title\":\"On the device\",\"scan\":") + (busy ? 1 : 0) + ",\"page\":1,\"pages\":1,\"tiles\":[]";
+      s += String(",\"safe\":1,\"locked\":") + (shark_link_obj.locked() ? "true" : "false") + ",\"guard\":" + (shark_link_obj.guard_on ? "true" : "false");
+    #endif
+    if (in_tool) { s.replace("\"scan\":0", "\"scan\":1"); s += can_back ? ",\"back\":true" : ",\"back\":false"; }
+    if (screen_mtx) xSemaphoreTake(screen_mtx, portMAX_DELAY);
+    screen_cache = s;
+    if (screen_mtx) xSemaphoreGive(screen_mtx);
+    out = statusJson();
+    return 200;
+  };
+  long n = 0;
+  out = "{\"ok\":true}";
+
+  if (!post) {
+    if (path == "/api/status") return status();
+    if (path == "/api/themes") { out = themeListJson(); return 200; }
+    if (path == "/api/tools") { out = toolListJson(false); return 200; }
+    if (path == "/api/card") { out = cardJson(); return 200; }
+    if (path == "/api/wifi/scan") {
+      if (isActive()) scan_request = true;      // capture() does the looking
+      else if (!busy) collectScan();
+      out = wifiScanJson();
+      return 200;
+    }
+    if (path == "/api/file") {                  // one part at a time: 206 until the last one
+      const String file = text("path") ? safePath(v) : String();
+      if (!sd_obj.supported || !file.length() || !SD.exists(file)) return 404;
+      if (!number("off", n) || n < 0) return 400;
+      File f = SD.open(file, FILE_READ);
+      if (!f || f.isDirectory()) return 404;
+      const size_t size = f.size();
+      if ((size_t)n > size || !f.seek(n)) return 400;
+      const size_t want = min((size_t)sharklink::PART, size - (size_t)n);
+      out = "";
+      if (!out.reserve(want)) return 503;
+      uint8_t part[512];
+      for (size_t got = 0; got < want;) {
+        const int k = f.read(part, min(sizeof(part), want - got));
+        if (k <= 0) return 500;
+        out.concat((const char*)part, k); got += k;
+      }
+      return (size_t)n + want < size ? 206 : 200;
+    }
+    return 404;
+  }
+
+  if (in_tool && path != "/api/brightness" && path != "/api/nav") return 409;
+  if (path == "/api/theme") {
+    if (!number("i", n) || n < 0 || n >= SHARK_THEME_COUNT) return 400;
+    sharkThemeSet((uint8_t)n);
+    if (active && !background) drawCard();
+    else if (!busy && !active && menu_function_obj.current_menu) menu_function_obj.changeMenu(menu_function_obj.current_menu, true);
+    return status();
+  }
+  if (path == "/api/brightness") {
+    if (!number("level", n) || n < 0 || n > 9) return 400;
+    brightnessSave((uint8_t)n);
+    return status();
+  }
+  if (path == "/api/nav") {
+    if (!number("a", n) || n < 0 || n > 17) return 400;
+    #ifdef HAS_BT
+      if (n > 1 && shark_link_obj.locked()) return 423;
+    #endif
+    if (busy && (n > 1 || (in_tool && !can_back))) return 409;   // only Back and Home reach a running tool
+    after.kind = After::Menu; after.n = n;
+    return 200;
+  }
+  if (path == "/api/launch") {
+    n = text("app") ? modeForApp(v) : -1;
+    if (n < 0) return 400;
+    for (const SharkWebTool& t : SHARK_WEB_TOOLS) if (t.mode == n && !strcmp(t.cat, "prank")) return 403;
+    if (busy) return 409;
+    after.kind = After::Tool; after.n = n;
+    return 200;
+  }
+  if (path == "/api/wifi/join") {
+    if (!text("ssid") || !*v || strlen(v) > 32) return 400;
+    after.ssid = v;
+    if (text("password")) { if (strlen(v) > 63) return 400; after.password = v; }
+    memset(v, 0, sizeof(v));
+    if (busy) return 409;
+    after.kind = After::Wifi;
+    return 202;
+  }
+  if (path == "/api/reboot") { after.kind = After::Restart; return 202; }
+  if (path == "/api/file/delete") {
+    const String file = text("path") ? safePath(v) : String();
+    if (!sd_obj.supported || !file.length() || protectedPath(file)) return 400;
+    return SD.remove(file) ? 200 : 404;
+  }
+  if (path == "/api/put") {                     // one block of a file, in order
+    long off = 0, total = 0;
+    const bool scripts = text("target") && !strcmp(v, "scripts");
+    const String name = text("name") ? cleanFilename(v) : String();
+    const String file = String(scripts ? "/SCRIPTS/" : "/") + name, part = String(scripts ? "/SCRIPTS/" : "/") + "phone.part";
+    if (!sd_obj.supported || !name.length() || protectedPath(file)) return 400;
+    if (!number("off", off) || !number("total", total) || off < 0 || total < 0 || total > (scripts ? 65536 : 2097152)) return 400;
+    if (r.size > sharklink::BLOCK || off + (long)r.size > total || (!r.size && total)) return 400;
+    if (!off) { if (scripts) SD.mkdir("/SCRIPTS"); if (SD.exists(part)) SD.remove(part); }
+    File f = SD.open(part, off ? FILE_APPEND : FILE_WRITE);
+    if (!f) return 500;
+    const bool in_order = (long)f.size() == off;
+    const bool wrote = in_order && f.write(r.data, r.size) == r.size;
+    f.close();
+    if (!in_order) return 409;
+    if (!wrote) { SD.remove(part); return 507; }
+    if (off + (long)r.size < total) return 200;
+    if (SD.exists(file)) SD.remove(file);       // the old one goes only when the new one is complete
+    return SD.rename(part, file) ? 200 : 500;
+  }
+  return 404;
+}
+
+void SharkWeb::runAfter(After& a) {
+  const bool web = isActive();
+  const uint8_t m = wifi_scan_obj.currentScanMode;
+  switch (a.kind) {
+    case After::Menu:
+      if (m != WIFI_SCAN_OFF && m != WIFI_CONNECTED && m != SHOW_INFO) {   // stop the running tool
+        wifi_scan_obj.StartScan(WIFI_SCAN_OFF);
+        display_obj.init();
+        menu_function_obj.changeMenu(menu_function_obj.current_menu, true);
+      } else {
+        if (active) { active = false; background = true; }
+        menu_function_obj.webNavAction(a.n);
+      }
+      break;
+    case After::Tool:
+      menu_function_obj.startWebTool(a.n);
+      if (!web) resume_pending = false;         // the Wi-Fi panel wasn't up, leave it down
+      break;
+    case After::Wifi:
+      stop();
+      wifi_scan_obj.joinWiFi(a.ssid, a.password, true);
+      menu_function_obj.changeMenu(menu_function_obj.current_menu, true);
+      break;
+    case After::Restart:
+      delay(160); ESP.restart();
+    default: break;
+  }
 }
 
 void SharkWeb::capture() {

@@ -8,15 +8,15 @@
 // written for one theme is legible in all of them: accent carries system
 // state, warn carries warnings and toggles, danger marks offensive tooling.
 const SharkThemeDef shark_themes[SHARK_THEME_COUNT] = {
-  // 0 - WATCH_DOGS / ctOS: bone white on black with a single cyan accent.
+  // 0 - WATCH_DOGS / ctOS: hacker green on black, nothing else.
   {
     "Watch Dogs", "ctOS", "WATCH_DOGS",
     "SCANNING CARRIER", "DECRYPTING PROFILE", "SIGNAL BREAK", "ACCESS GRANTED",
     SHARK_SPLASH_MARK, SHARK_MARK_SKULL,
-    0x07FF, 0x063A, 0x036F,
-    0xFFFF, 0xC618, 0x8410, 0x39E8, 0x29C8, 0x1904, 0x10A3,
-    0xFD20, 0xF967,
-    0xFFFF, 0xC618, 0x07FF,
+    0x07E8, 0x0626, 0x03A2,
+    0x77EE, 0x4EC9, 0x0504, 0x0382, 0x02A1, 0x0121, 0x00C0,
+    0x6FE6, 0x8FE0,
+    0x77EE, 0x4EC9, 0x07E8,
     SHARK_STYLE_CTOS
   },
   // 1 - MATRIX: phosphor green rain, everything reads as terminal output.
@@ -28,9 +28,9 @@ const SharkThemeDef shark_themes[SHARK_THEME_COUNT] = {
     // High-contrast phosphor ladder for the physical TFT.  Secondary and dim
     // text previously used 0x03E0/0x0180 against a 0x0120 surface, making the
     // deepest green labels effectively disappear at normal viewing angles.
-    0xAFF5, 0x07E0, 0x06E0, 0x04E0, 0x0240, 0x0120, 0x00E0,
-    0xFFE0, 0xF800,
-    0xAFF5, 0x07E0, 0xFFFF,
+    0x77EE, 0x07E0, 0x06E0, 0x04E0, 0x0240, 0x0120, 0x00E0,
+    0x6FE6, 0x8FE0,
+    0x77EE, 0x07E0, 0x77EE,
     SHARK_STYLE_TERMINAL
   },
   // 2 - CYBER2077: 2077 yellow with cyan and red chromatic aberration.
@@ -67,6 +67,12 @@ namespace {
   bool shark_prefs_ready = false;
 }
 
+static void applyGreen() {
+  #ifdef TFT_GREEN_FILTER
+    tft_green_only = sharkThemeIsGreen();
+  #endif
+}
+
 void sharkThemeBegin() {
   if (!shark_prefs_ready)
     shark_prefs_ready = shark_prefs.begin("shark_ui", false);
@@ -79,6 +85,7 @@ void sharkThemeBegin() {
 
   shark_theme_index = stored;
   shark_theme = &shark_themes[stored];
+  applyGreen();
 }
 
 void sharkThemeSet(uint8_t index) {
@@ -87,6 +94,7 @@ void sharkThemeSet(uint8_t index) {
 
   shark_theme_index = index;
   shark_theme = &shark_themes[index];
+  applyGreen();
 
   if (!shark_prefs_ready)
     shark_prefs_ready = shark_prefs.begin("shark_ui", false);

@@ -1,11 +1,16 @@
 #include "SharkUI.h"
+#include "SharkMem.h"
 
 #if defined(HAS_SCREEN) && defined(MARAUDER_V8)
 
 #include "SharkLogo.h"
 #include "SharkDivSplash.h"
 #include "SharkSpiderSplash.h"
+#include "SharkGlitchSkull.h"
+#include "SharkCinder.h"
+#include <Preferences.h>
 #include "SharkDedsecLogo.h"
+#include "SharkLink.h"
 #include "Display.h"
 #ifdef HAS_SD
   #include <SD.h>
@@ -848,7 +853,8 @@ namespace {
     tft.setTextDatum(TL_DATUM);
 
     // Precompute the density maps (0..255) once for the life of the process.
-    static uint8_t dens[4][SKULL_ROWS][SKULL_COLS];
+    static uint8_t (*dens)[SKULL_ROWS][SKULL_COLS] = (uint8_t (*)[SKULL_ROWS][SKULL_COLS])sharkBig(4 * SKULL_ROWS * SKULL_COLS);
+  if (!dens) return;
     static bool dens_built = false;
     if (!dens_built) {
       for (int f = 0; f < 4; f++)
@@ -1044,7 +1050,8 @@ namespace {
     tft.fillScreen(TFT_BLACK);
     drawHeader(tft, w, version);
 
-    static uint8_t sdens[4][SPIDER_ROWS][SPIDER_COLS];
+    static uint8_t (*sdens)[SPIDER_ROWS][SPIDER_COLS] = (uint8_t (*)[SPIDER_ROWS][SPIDER_COLS])sharkBig(4 * SPIDER_ROWS * SPIDER_COLS);
+  if (!sdens) return;
     for (int f = 0; f < 4; f++)
       for (int y = 0; y < SPIDER_ROWS; y++) {
         const char* row = spider_splash_frames[f][y];
@@ -1166,6 +1173,103 @@ namespace {
     drawStatus(tft, shark_theme->boot_ready, WD_CYAN);
   }
 
+  // Used when there is no memory for the skull of 0s and 1s: live ASCII text, from
+  // SharkGlitchSkull.h. Only rows that changed are sent, so nothing flickers.
+  // Returns false (nothing drawn) when there is no memory for it (about 10 KB).
+  bool playGlitchSkull(TFT_eSPI& tft, const String& version) {
+    struct Work { gskull::Grid now, shown; uint16_t row[gskull::COLS * gskull::CW * gskull::CH]; };
+    Work* w = static_cast<Work*>(malloc(sizeof(Work)));
+    if (w == nullptr) return false;
+    uint16_t inks[gskull::INKS];
+    gskull::greens(inks);
+    // A different one each start.
+    Preferences prefs;
+    int scene = 0;
+    if (prefs.begin("shark_boot", false)) {
+      scene = prefs.getUChar("scene", 0) % gskull::SCENES;
+      prefs.putUChar("scene", (scene + 1) % gskull::SCENES);
+      prefs.end();
+    }
+    const String hardware = HARDWARE_NAME;
+    const gskull::Text text = {SHARK_UI_NAME, shark_theme->name, SHARK_UI_TAG, version.c_str(),
+                               hardware.c_str(), shark_theme->boot_ready};
+    tft.fillScreen(TFT_BLACK);
+    w->shown.clear();
+    const bool swap = tft.getSwapBytes();
+    tft.setSwapBytes(true);
+    int frames = 0;
+    const uint32_t t0 = millis();
+    for (bool last = false; !last; frames++) {
+      const uint32_t t = millis() - t0;
+      last = t >= gskull::DURATION;
+      gskull::render(w->now, last ? gskull::DURATION : t, text, scene);
+      for (int r = 0; r < gskull::ROWS; r++) {
+        if (!memcmp(w->now.c[r], w->shown.c[r], gskull::COLS) && !memcmp(w->now.ink[r], w->shown.ink[r], gskull::COLS)) continue;
+        gskull::drawRow(w->now, r, inks, w->row);
+        tft.pushImage(0, r * gskull::CH, gskull::COLS * gskull::CW, gskull::CH, w->row);
+      }
+      w->shown = w->now;
+      delay(1);
+    }
+    tft.setSwapBytes(swap);
+    free(w);
+    Serial.printf("[BOOT] splash %d: %d frames in %lu ms\n", scene, frames, (unsigned long)(millis() - t0));
+    return true;
+  }
+
+  // Watch Dogs and Matrix: the skull of 0s and 1s, from SharkCinder.h. The start shows
+  // seconds 1 to 4 of its 18: green, red with horns, three bites. A touch skips it. Returns false (nothing drawn) when there is no memory for it (about 21 KB).
+  constexpr int CINDER_FROM = 1 * cinder::FPS, CINDER_TO = 4 * cinder::FPS;
+  bool playCinder(TFT_eSPI& tft) {
+    cinder::Work* w = static_cast<cinder::Work*>(malloc(sizeof(cinder::Work)));
+    constexpr size_t BAND = cinder::SW * cinder::ROWS;
+    uint16_t* row = static_cast<uint16_t*>(malloc(BAND * sizeof(uint16_t)));
+    if (w == nullptr || row == nullptr) { free(w); free(row); return false; }
+    tft.fillScreen(TFT_BLACK);
+    const bool swap = tft.getSwapBytes();
+    tft.setSwapBytes(true);
+    #ifdef TFT_GREEN_FILTER
+      const bool green = tft_green_only;                     // the skull turns red
+      tft_green_only = false;
+    #endif
+    uint32_t sent[cinder::BANDS] = {};                       // only bands that changed are sent
+    int shown = 0, before = -1;
+    uint32_t drawing = 0;
+    uint16_t x, y;
+    bool skipped = false;
+    const uint32_t t0 = millis();
+    while (!skipped) {
+      const int frame = CINDER_FROM + (int)((millis() - t0) * cinder::FPS / 1000);
+      if (frame >= CINDER_TO) break;
+      if (frame == before) { delay(1); continue; }
+      before = frame;
+      const uint32_t from = micros();
+      cinder::render<cinder::Fix>(*w, frame);
+      drawing += micros() - from;
+      for (int b = 0; b < cinder::BANDS; b++) {
+        cinder::drawBand(*w, b, row);
+        uint32_t sum = 2166136261u;
+        for (size_t i = 0; i < BAND; i++) sum = (sum ^ row[i]) * 16777619u;
+        if (sum == sent[b]) continue;
+        sent[b] = sum;
+        tft.pushImage(0, b * cinder::ROWS, cinder::SW, cinder::ROWS, row);
+      }
+      shown++;
+      if (shown % 4 == 0) skipped = display_obj.readPanel(&x, &y, 350);   // takes about 10 ms
+      delay(1);
+    }
+    tft.setSwapBytes(swap);
+    #ifdef TFT_GREEN_FILTER
+      tft_green_only = green;
+    #endif
+    free(row); free(w);
+    Serial.printf("[BOOT] cinder: %d of %d pictures in %lu ms, %lu us each to work out%s\n", shown, CINDER_TO - CINDER_FROM,
+                  (unsigned long)(millis() - t0), (unsigned long)(shown ? drawing / shown : 0), skipped ? ", skipped" : "");
+    // Lift the finger first, so that it does not press a menu button.
+    for (const uint32_t up = millis(); skipped && millis() - up < 1500 && display_obj.readPanel(&x, &y, 350);) delay(10);
+    return true;
+  }
+
   // Second splash: the real M5 SHARK shark-head logo, revealed in two phases so
   // it reads as its own animation after the theme's character intro. Phase one
   // wipes the mark in column by column behind a bright scan bar; phase two
@@ -1176,10 +1280,12 @@ namespace {
   void drawLogoColumns(TFT_eSPI& tft, int16_t from_col, int16_t to_col, uint16_t color) {
     const int16_t byte_w = (SHARK_LOGO_W + 7) / 8;
     for (int16_t x = from_col; x < to_col && x < SHARK_LOGO_W; x++) {
-      for (int16_t y = 0; y < SHARK_LOGO_H; y++) {
-        const uint8_t bits = pgm_read_byte(&shark_logo_bitmap[y * byte_w + (x >> 3)]);
-        if (bits & (128 >> (x & 7)))
-          tft.drawPixel(LOGO_X + x, LOGO_Y + y, color);
+      int16_t top = -1;                                      // whole strokes are much faster than single points
+      for (int16_t y = 0; y <= SHARK_LOGO_H; y++) {
+        const bool on = y < SHARK_LOGO_H &&
+                        (pgm_read_byte(&shark_logo_bitmap[y * byte_w + (x >> 3)]) & (128 >> (x & 7)));
+        if (on && top < 0) top = y;
+        if (!on && top >= 0) { tft.drawFastVLine(LOGO_X + x, LOGO_Y + top, y - top, color); top = -1; }
       }
     }
   }
@@ -1282,8 +1388,8 @@ namespace {
         tft.drawFastVLine(bar_x, LOGO_Y - 4, SHARK_LOGO_H + 8, TFT_BLACK);
     }
 
-    // Phase 2: two accent pulses, then settle in accent with the wordmark.
-    for (uint8_t p = 0; p < 2; p++) {
+    // Phase 2: one accent pulse, then settle in accent with the wordmark.
+    for (uint8_t p = 0; p < 1; p++) {
       drawLogoColumns(tft, 0, SHARK_LOGO_W, WD_CYAN);
       delay(70);
       drawLogoColumns(tft, 0, SHARK_LOGO_W, WD_WHITE);
@@ -1300,8 +1406,7 @@ namespace {
     tft.drawString(String(shark_theme->name) + " // " + SHARK_UI_TAG, width / 2, wy + 34, 2);
     tft.setTextDatum(TL_DATUM);
     drawProgress(tft, ART_COLS);
-    drawStatus(tft, shark_theme->boot_ready, WD_CYAN);
-    delay(520);
+    drawStatus(tft, shark_theme->boot_ready, WD_CYAN);       // it stays on the screen while the rest loads
   }
 }
 
@@ -1313,6 +1418,15 @@ void playSharkBoot(TFT_eSPI& tft, const String& version) {
   tft.setFreeFont(NULL);
   tft.setTextWrap(false);
   tft.setTextSize(1);
+
+  // The green themes play a text-only skull, then the M5 SHARK logo; the others play two marks.
+  if (sharkThemeIsGreen() && (playCinder(tft) || playGlitchSkull(tft, version))) {
+    tft.fillScreen(TFT_BLACK);
+    drawHeader(tft, width, version);
+    drawFooter(tft, width);
+    playLogoReveal(tft, width);
+    return;
+  }
 
   // Splash 1: the live ASCII liquid-morph mark, tinted per theme. The Spider
   // theme morphs an arachnid; every other theme morphs the skull.
@@ -1421,6 +1535,10 @@ void sharkIdleWallpaper(TFT_eSPI& tft) {
   uint16_t tx, ty, frame = 0;
   uint32_t last = 0;
   while (true) {
+    #ifdef HAS_BT
+      shark_link_obj.tick();             // the phone app can wake it too
+      if (shark_link_obj.connected() || shark_link_obj.pairing()) break;
+    #endif
     if (display_obj.updateTouch(&tx, &ty)) {
       while (display_obj.updateTouch(&tx, &ty))
         delay(10);

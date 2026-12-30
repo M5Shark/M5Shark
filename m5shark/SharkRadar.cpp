@@ -1,4 +1,5 @@
 #include "SharkRadar.h"
+#include "SharkMem.h"
 
 #if defined(HAS_SCREEN) && defined(MARAUDER_V8)
 
@@ -223,7 +224,8 @@ void SharkRadar::playWifiIntro() {
   static const char* const status[3] = {"NODE LOCATED", "INTERCEPTING PACKETS", "SIGNAL OPTIMAL"};
 
   // Density maps for the four morph poses.
-  static uint8_t wdens[4][WIFI_ROWS][WIFI_COLS];
+  static uint8_t (*wdens)[WIFI_ROWS][WIFI_COLS] = (uint8_t (*)[WIFI_ROWS][WIFI_COLS])sharkBig(4 * WIFI_ROWS * WIFI_COLS);
+  if (!wdens) return;
   for (int f = 0; f < 4; f++)
     for (int y = 0; y < WIFI_ROWS; y++) {
       const char* row = wifi_splash_frames[f][y];
@@ -247,6 +249,7 @@ void SharkRadar::playWifiIntro() {
   TFT_eSprite spr = TFT_eSprite(&tft);
   spr.setColorDepth(16);
   bool use_sprite = (spr.createSprite(SW, SH) != nullptr);
+  if (!use_sprite) { spr.setColorDepth(8); use_sprite = spr.createSprite(SW, SH) != nullptr; }   // half the memory
   if (use_sprite) { spr.setTextFont(1); spr.setTextWrap(false); }
 
   uint16_t rowcol[WIFI_ROWS];
@@ -341,7 +344,8 @@ void SharkRadar::playBluetoothIntro() {
 
   static const char* const status[3] = {"MAC LOCATED", "INITIATING PAIRING", "BYPASSING PIN"};
 
-  static uint8_t bdens[4][BT_ROWS][BT_COLS];
+  static uint8_t (*bdens)[BT_ROWS][BT_COLS] = (uint8_t (*)[BT_ROWS][BT_COLS])sharkBig(4 * BT_ROWS * BT_COLS);
+  if (!bdens) return;
   for (int f = 0; f < 4; f++)
     for (int y = 0; y < BT_ROWS; y++) {
       const char* row = bt_splash_frames[f][y];
@@ -365,6 +369,7 @@ void SharkRadar::playBluetoothIntro() {
   TFT_eSprite spr = TFT_eSprite(&tft);
   spr.setColorDepth(16);
   bool use_sprite = (spr.createSprite(SW, SH) != nullptr);
+  if (!use_sprite) { spr.setColorDepth(8); use_sprite = spr.createSprite(SW, SH) != nullptr; }   // half the memory
   if (use_sprite) { spr.setTextFont(1); spr.setTextWrap(false); }
 
   uint16_t rowcol[BT_ROWS];
@@ -459,7 +464,8 @@ void SharkRadar::playGpsIntro() {
 
   static const char* const status[3] = {"SATELLITE LOCATED", "ACQUIRING FIX", "POSITION LOCKED"};
 
-  static uint8_t gdens[4][GPSI_ROWS][GPSI_COLS];
+  static uint8_t (*gdens)[GPSI_ROWS][GPSI_COLS] = (uint8_t (*)[GPSI_ROWS][GPSI_COLS])sharkBig(4 * GPSI_ROWS * GPSI_COLS);
+  if (!gdens) return;
   for (int f = 0; f < 4; f++)
     for (int y = 0; y < GPSI_ROWS; y++) {
       const char* row = gps_splash_frames[f][y];
@@ -483,6 +489,7 @@ void SharkRadar::playGpsIntro() {
   TFT_eSprite spr = TFT_eSprite(&tft);
   spr.setColorDepth(16);
   bool use_sprite = (spr.createSprite(SW, SH) != nullptr);
+  if (!use_sprite) { spr.setColorDepth(8); use_sprite = spr.createSprite(SW, SH) != nullptr; }   // half the memory
   if (use_sprite) { spr.setTextFont(1); spr.setTextWrap(false); }
 
   uint16_t rowcol[GPSI_ROWS];

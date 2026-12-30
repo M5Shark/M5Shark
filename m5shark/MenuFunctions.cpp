@@ -1,10 +1,13 @@
 #include "MenuFunctions.h"
+#include "SharkMem.h"
 #include "lang_var.h"
 #include <algorithm>
 #include <vector>
 
 #ifdef MARAUDER_V8
   #include "SharkTheme.h"
+  #include "SharkIconNames.h"
+  #include "SharkIconStyle.h"
   #include "SharkWeb.h"
   #include "SharkRadar.h"
   #include "SharkIceNav.h"
@@ -12,6 +15,7 @@
   #include "SharkPrank.h"
   #include "SharkLab.h"
   #include "SharkSense.h"
+  #include "SharkPolice.h"
   #include "SharkSenseView.h"
   #include "SharkProfile.h"
   #include "SharkProfileSprites.h"
@@ -20,6 +24,7 @@
     #include "BadUsb.h"
     #include "SharkGames.h"
     #include "SharkChameleon.h"
+    #include "SharkLink.h"
     #include <NimBLEDevice.h>
   #endif
 
@@ -146,7 +151,11 @@
     // The source sprites stay three-tone so one compact asset pack can serve
     // every theme. This buffer remaps those tones into the active theme just
     // before the small avatar/icon region is pushed to the TFT.
-    uint16_t shark_profile_tint_buffer[64 * 64];
+    uint16_t* shark_profile_tint_buffer = nullptr;
+    bool sharkTintReady() {
+      if (!shark_profile_tint_buffer) shark_profile_tint_buffer = (uint16_t*)sharkBig(64 * 64 * sizeof(uint16_t));
+      return shark_profile_tint_buffer != nullptr;
+    }
 
     enum SharkPetState : uint8_t {
       SHARK_PET_IDLE_STATE = 0,
@@ -507,6 +516,7 @@
                                       uint8_t height,
                                       const uint16_t* source,
                                       uint16_t background) {
+      if (!sharkTintReady()) return;
       const uint16_t count = (uint16_t)width * height;
       for (uint16_t i = 0; i < count; i++) {
         const uint16_t pixel = pgm_read_word(source + i);
@@ -532,6 +542,7 @@
                                             uint16_t background,
                                             uint16_t mid_color,
                                             uint16_t bright_color) {
+      if (!sharkTintReady()) return;
       const uint16_t count = (uint16_t)width * height;
       for (uint16_t i = 0; i < count; i++) {
         const uint8_t packed = pgm_read_byte(source + (i >> 2));
@@ -599,6 +610,33 @@ void MenuFunctions::drawMiniMenuButton(int b, int x, bool selected) {
 #endif
 
 #ifdef MARAUDER_V8
+// One icon in the look of the active theme. `plain` is for a selected tile: one flat colour.
+static void drawThemeIcon(TFT_eSPI& tft, int16_t x, int16_t y, uint8_t icon,
+                          uint16_t background, uint16_t color, bool plain = false) {
+  if (icon >= SHARK_ICON_COUNT) return;
+  const int look = shark_theme->style == SHARK_STYLE_CTOS ? 0
+                 : shark_theme->style == SHARK_STYLE_TERMINAL ? 1
+                 : shark_theme->style == SHARK_STYLE_NEON ? 2 : 3;
+  const uint16_t tones[5] = {background, color, plain ? color : look == 3 ? WD_CYAN_SOFT : WD_WHITE,
+                             plain ? background : look == 2 ? shark_theme->danger : look == 3 ? WD_EDGE : WD_CYAN_DIM,
+                             plain ? background : WD_AMBER};
+  const uint8_t* bits = menu_icons[icon];
+  tft.startWrite();
+  for (int row = 0; row < sharkicon::SIZE; row++) {
+    int from = 0;
+    uint16_t was = tones[sharkicon::tone(bits, look, 0, row)];
+    for (int col = 1; col <= sharkicon::SIZE; col++) {
+      const bool end = col == sharkicon::SIZE;
+      const uint16_t now = end ? 0 : tones[sharkicon::tone(bits, look, col, row)];
+      if (!end && now == was) continue;
+      tft.fillRect(x + from, y + row, col - from, 1, was);
+      from = col;
+      was = now;
+    }
+  }
+  tft.endWrite();
+}
+
 void MenuFunctions::drawSharkGridButton(int visible_index, int node_index, bool selected) {
   if (!current_menu || !current_menu->list ||
       visible_index < 0 || visible_index >= BUTTON_SCREEN_LIMIT ||
@@ -610,8 +648,8 @@ void MenuFunctions::drawSharkGridButton(int visible_index, int node_index, bool 
   const uint16_t accent = is_setting_node ? (node.selected ? WD_CYAN : WD_DIM)
                                           : this->getColor(node.color);
   const uint16_t background = selected ? accent : WD_SURFACE;
-  const uint16_t foreground = selected ? TFT_BLACK
-                                       : (node.icon == PROFILE_ICON ? WD_CYAN : WD_BONE);
+  const bool has_icon = (node.name != text09 && node.icon != 255);
+  const uint16_t foreground = selected ? TFT_BLACK : (node.icon == PROFILE_ICON ? WD_CYAN : WD_BONE);
   const uint16_t tick_color = selected ? TFT_BLACK : accent;
   const int16_t column = visible_index % SHARK_GRID_COLUMNS;
   const int16_t row = visible_index / SHARK_GRID_COLUMNS;
@@ -644,21 +682,21 @@ void MenuFunctions::drawSharkGridButton(int visible_index, int node_index, bool 
     // Terminal look: a top rule and a ">" prompt before the label.
     display_obj.tft.drawFastHLine(card_x + 4, card_y + 3, SHARK_GRID_CELL_W - 8,
                                   selected ? TFT_BLACK : WD_EDGE);
-    display_obj.tft.setTextColor(selected ? TFT_BLACK : accent, background);
-    display_obj.tft.setTextDatum(ML_DATUM);
-    display_obj.tft.drawString(">", card_x + 4, card_y + SHARK_GRID_CELL_H / 2, 2);
-    display_obj.tft.setTextDatum(TL_DATUM);
+    if (!has_icon) {
+      display_obj.tft.setTextColor(selected ? TFT_BLACK : accent, background);
+      display_obj.tft.setTextDatum(ML_DATUM);
+      display_obj.tft.drawString(">", card_x + 4, card_y + SHARK_GRID_CELL_H / 2, 2);
+      display_obj.tft.setTextDatum(TL_DATUM);
+    }
   }
 
-  const bool has_icon = (node.name != text09 && node.icon != 255);
   if (has_icon) {
-    display_obj.tft.drawXBitmap(card_x + 6,
-                                card_y + (SHARK_GRID_CELL_H - ICON_H) / 2,
-                                menu_icons[node.icon],
-                                ICON_W,
-                                ICON_H,
-                                background,
-                                foreground);
+    // A tool's own icon goes by its name, so tools never share one by accident.
+    const int own = is_setting_node ? -1 : sharkIconFor(node.name.c_str());
+    drawThemeIcon(display_obj.tft, card_x + 6,
+                  card_y + (SHARK_GRID_CELL_H - ICON_H) / 2,
+                  own >= 0 ? own : node.icon, background,
+                  selected ? TFT_BLACK : accent == WD_BONE ? WD_CYAN : accent, selected);
   }
 
   // Selection marker on the reserved right-hand strip.
@@ -836,7 +874,7 @@ void MenuFunctions::webNavAction(int code) {
     if (current_menu && current_menu->list && idx < current_menu->list->size()) {
       MenuNode node = current_menu->list->get(idx);
       if (node.callable)
-        node.callable();
+        this->runNode(node);
     }
   }
 }
@@ -864,7 +902,17 @@ void MenuFunctions::startWebTool(int mode) {
       // and return to the menu when the user touches out of the radar.
       shark_web_obj.stop();
       shark_radar_obj.runWifi();
-      this->changeMenu(&sharkDefenseMenu, true);
+      this->changeMenu(&wifiMenu, true);
+      break;
+    case SHARK_WEB_APP_GUARD:
+      shark_web_obj.stop();
+      shark_lab_obj.sharkGuard(true);
+      this->changeMenu(&protectMenu, true);
+      break;
+    case SHARK_WEB_APP_SAFETY:
+      shark_web_obj.stop();
+      shark_lab_obj.safetyCheck(true);
+      this->changeMenu(&protectMenu, true);
       break;
     #ifdef HAS_GPS
       case SHARK_WEB_APP_GPS_RADAR:
@@ -888,7 +936,7 @@ void MenuFunctions::startWebTool(int mode) {
       case SHARK_WEB_APP_BLE_ROTATOR: shark_web_obj.stop(); shark_prank_obj.bleNameRotator();   this->changeMenu(&btPrankMenu, true); break;
       case SHARK_WEB_APP_BLE_ADVERT:  shark_web_obj.stop(); shark_prank_obj.bleAdvertiser();    this->changeMenu(&btPrankMenu, true); break;
       case SHARK_WEB_APP_BLE_BEACON:  shark_web_obj.stop(); shark_prank_obj.bleBeacon();        this->changeMenu(&btPrankMenu, true); break;
-      case SHARK_WEB_APP_BLE_RADAR:   shark_web_obj.stop(); shark_prank_obj.bleRadar();         this->changeMenu(&btPrankMenu, true); break;
+      case SHARK_WEB_APP_BLE_RADAR:   shark_web_obj.stop(); shark_prank_obj.bleRadar();         this->changeMenu(&bluetoothMenu, true); break;
       case SHARK_WEB_APP_BLE_HUNT:    shark_web_obj.stop(); shark_prank_obj.bleHunt();          this->changeMenu(&btPrankMenu, true); break;
     #endif
     default:
@@ -1614,7 +1662,7 @@ void MenuFunctions::ruViewJoinAndRun(const String& ssid, const String& password)
 }
 
 // Blocking AP scan, then a picker built from the results. The Back button and
-// every SSID stay inside the RuView flow: Back returns to Cyber Defense, a
+// every SSID stay inside the RuView flow: Back returns to WiFi Sensing, a
 // tapped SSID connects and launches RuView.
 void MenuFunctions::buildRuViewConnect() {
   display_obj.clearScreen();
@@ -1625,7 +1673,7 @@ void MenuFunctions::buildRuViewConnect() {
   WiFi.disconnect(false);
   int found = WiFi.scanNetworks();
 
-  ruviewMenu.parentMenu = sense_after_join >= 0 ? &wifiSenseMenu : &sharkDefenseMenu;
+  ruviewMenu.parentMenu = &wifiSenseMenu;
   ruviewMenu.name = sense_after_join >= 0 ? "Sensing // Connect" : "RuView // Connect";
   ruviewMenu.list->clear();
   this->addNodes(&ruviewMenu, text09, TFTLIGHTGREY, 0, [this]() {
@@ -4327,9 +4375,7 @@ void MenuFunctions::drawNetworkScannerUI(bool full_redraw) {
     tft.fillScreen(TFT_BLACK);
     this->drawSharkTopBar(true);
     tft.fillRect(0, STATUS_BAR_WIDTH, SCREEN_WIDTH, 25, TFT_BLACK);
-    tft.drawXBitmap(5, STATUS_BAR_WIDTH + 1,
-                    menu_icons[this->networkScannerIcon(mode)],
-                    ICON_W, ICON_H, TFT_BLACK, WD_CYAN);
+    drawThemeIcon(tft, 5, STATUS_BAR_WIDTH + 1, this->networkScannerIcon(mode), TFT_BLACK, WD_CYAN);
     tft.setTextColor(WD_CYAN, TFT_BLACK);
     tft.drawString(this->networkScannerTitle(mode), 31,
                    STATUS_BAR_WIDTH + 7, 2);
@@ -4570,9 +4616,7 @@ void MenuFunctions::drawBeaconListUI(bool full_redraw) {
     tft.fillScreen(TFT_BLACK);
     this->drawSharkTopBar(true);
     tft.fillRect(0, STATUS_BAR_WIDTH, SCREEN_WIDTH, 25, TFT_BLACK);
-    tft.drawXBitmap(5, STATUS_BAR_WIDTH + 1,
-                    menu_icons[BEACON_LIST_ATTACK_ICON],
-                    ICON_W, ICON_H, TFT_BLACK, WD_RED);
+    drawThemeIcon(tft, 5, STATUS_BAR_WIDTH + 1, BEACON_LIST_ATTACK_ICON, TFT_BLACK, WD_RED);
     tft.setTextColor(WD_RED, TFT_BLACK);
     tft.drawString("// BEACON LIST", 31, STATUS_BAR_WIDTH + 7, 2);
     tft.drawFastHLine(0, STATUS_BAR_WIDTH + 24, SCREEN_WIDTH, WD_EDGE);
@@ -4793,9 +4837,7 @@ void MenuFunctions::drawBeaconSpamUI(bool full_redraw) {
     tft.fillScreen(TFT_BLACK);
     this->drawSharkTopBar(true);
     tft.fillRect(0, STATUS_BAR_WIDTH, SCREEN_WIDTH, 25, TFT_BLACK);
-    tft.drawXBitmap(5, STATUS_BAR_WIDTH + 1,
-                    menu_icons[BEACON_SPAM_ATTACK_ICON],
-                    ICON_W, ICON_H, TFT_BLACK, WD_RED);
+    drawThemeIcon(tft, 5, STATUS_BAR_WIDTH + 1, BEACON_SPAM_ATTACK_ICON, TFT_BLACK, WD_RED);
     tft.setTextColor(WD_RED, TFT_BLACK);
     tft.drawString("// BEACON SPAM", 31, STATUS_BAR_WIDTH + 7, 2);
     tft.drawFastHLine(0, STATUS_BAR_WIDTH + 24, SCREEN_WIDTH, WD_EDGE);
@@ -5040,9 +5082,7 @@ void MenuFunctions::drawProbeFloodUI(bool full_redraw) {
     // Icon plate.
     tft.fillRoundRect(3, STATUS_BAR_WIDTH + 1, 26, 24, 3, WD_SURFACE);
     tft.drawRoundRect(3, STATUS_BAR_WIDTH + 1, 26, 24, 3, WD_RED);
-    tft.drawXBitmap(5, STATUS_BAR_WIDTH + 2,
-                    menu_icons[PROBE_FLOOD_ATTACK_ICON],
-                    ICON_W, ICON_H, WD_SURFACE, WD_RED);
+    drawThemeIcon(tft, 5, STATUS_BAR_WIDTH + 2, PROBE_FLOOD_ATTACK_ICON, WD_SURFACE, WD_RED);
     // Wordmark + subtitle.
     tft.setTextDatum(TL_DATUM);
     tft.setTextColor(WD_RED, TFT_BLACK);
@@ -5383,9 +5423,7 @@ void MenuFunctions::drawDeauthFloodUI(bool full_redraw) {
     // Icon plate.
     tft.fillRoundRect(3, STATUS_BAR_WIDTH + 1, 26, 24, 3, WD_SURFACE);
     tft.drawRoundRect(3, STATUS_BAR_WIDTH + 1, 26, 24, 3, WD_RED);
-    tft.drawXBitmap(5, STATUS_BAR_WIDTH + 2,
-                    menu_icons[DEAUTH_FLOOD_ATTACK_ICON],
-                    ICON_W, ICON_H, WD_SURFACE, WD_RED);
+    drawThemeIcon(tft, 5, STATUS_BAR_WIDTH + 2, DEAUTH_FLOOD_ATTACK_ICON, WD_SURFACE, WD_RED);
     // Wordmark + subtitle.
     tft.setTextDatum(TL_DATUM);
     tft.setTextColor(WD_RED, TFT_BLACK);
@@ -5884,9 +5922,7 @@ void MenuFunctions::drawAttackDashUI(bool full_redraw) {
     tft.fillRect(0, STATUS_BAR_WIDTH, SCREEN_WIDTH, 26, TFT_BLACK);
     tft.fillRoundRect(3, STATUS_BAR_WIDTH + 1, 26, 24, 3, WD_SURFACE);
     tft.drawRoundRect(3, STATUS_BAR_WIDTH + 1, 26, 24, 3, WD_RED);
-    tft.drawXBitmap(5, STATUS_BAR_WIDTH + 2,
-                    menu_icons[def.icon],
-                    ICON_W, ICON_H, WD_SURFACE, WD_RED);
+    drawThemeIcon(tft, 5, STATUS_BAR_WIDTH + 2, def.icon, WD_SURFACE, WD_RED);
     tft.setTextDatum(TL_DATUM);
     tft.setTextColor(WD_RED, TFT_BLACK);
     tft.drawString(def.title, 34, STATUS_BAR_WIDTH + 3, 2);
@@ -6235,9 +6271,7 @@ void MenuFunctions::drawFunnyBeaconUI(bool full_redraw) {
     tft.fillScreen(TFT_BLACK);
     this->drawSharkTopBar(true);
     tft.fillRect(0, STATUS_BAR_WIDTH, SCREEN_WIDTH, 25, TFT_BLACK);
-    tft.drawXBitmap(5, STATUS_BAR_WIDTH + 1,
-                    menu_icons[FUNNY_BEACON_ATTACK_ICON],
-                    ICON_W, ICON_H, TFT_BLACK, WD_RED);
+    drawThemeIcon(tft, 5, STATUS_BAR_WIDTH + 1, FUNNY_BEACON_ATTACK_ICON, TFT_BLACK, WD_RED);
     tft.setTextColor(WD_RED, TFT_BLACK);
     tft.drawString("// FUNNY BEACON", 31, STATUS_BAR_WIDTH + 7, 2);
     tft.drawFastHLine(0, STATUS_BAR_WIDTH + 24, SCREEN_WIDTH, WD_EDGE);
@@ -6447,9 +6481,7 @@ void MenuFunctions::drawRickRollUI(bool full_redraw) {
     tft.fillScreen(TFT_BLACK);
     this->drawSharkTopBar(true);
     tft.fillRect(0, STATUS_BAR_WIDTH, SCREEN_WIDTH, 25, TFT_BLACK);
-    tft.drawXBitmap(5, STATUS_BAR_WIDTH + 1,
-                    menu_icons[RICK_ROLL_BEACON_ICON],
-                    ICON_W, ICON_H, TFT_BLACK, WD_AMBER);
+    drawThemeIcon(tft, 5, STATUS_BAR_WIDTH + 1, RICK_ROLL_BEACON_ICON, TFT_BLACK, WD_AMBER);
     tft.setTextColor(WD_AMBER, TFT_BLACK);
     tft.drawString("// RICK ROLL", 31, STATUS_BAR_WIDTH + 7, 2);
     tft.drawFastHLine(0, STATUS_BAR_WIDTH + 24, SCREEN_WIDTH, WD_EDGE);
@@ -7528,6 +7560,9 @@ void MenuFunctions::main(uint32_t currentTime)
 
   #ifdef MARAUDER_V8
     sharkProfileTick(currentTime);
+    #ifdef HAS_BT
+      shark_link_obj.tick();   // the phone app's Bluetooth link
+    #endif
     // Web Control running in the background: mirror the live screen, run any
     // remote control action, and if the phone launched a tool, start it
     // (StartScan drops the AP first).
@@ -7535,7 +7570,7 @@ void MenuFunctions::main(uint32_t currentTime)
       shark_web_obj.capture();
       int web_action = shark_web_obj.takeAction();
       if (web_action >= 0)
-        this->webNavAction(web_action);
+        { shark_link_obj.deviceTouch(); this->webNavAction(web_action); }   // the browser panel, not the app
       int web_mode = shark_web_obj.takePending();
       if (web_mode >= 0)
         this->startWebTool(web_mode);
@@ -7787,6 +7822,9 @@ void MenuFunctions::main(uint32_t currentTime)
     if (this->idle_wall_on &&
         current_menu == &mainMenu && !pressed && !this->disable_touch &&
         !shark_web_obj.active && !shark_web_obj.background &&
+        #ifdef HAS_BT
+          !shark_link_obj.connected() && !shark_link_obj.pairing() &&
+        #endif
         (wifi_scan_obj.currentScanMode == WIFI_SCAN_OFF ||
          wifi_scan_obj.currentScanMode == WIFI_CONNECTED) &&
         currentTime - this->last_activity > 25000) {
@@ -8677,8 +8715,8 @@ void MenuFunctions::main(uint32_t currentTime)
 
         if (released_node >= 0 && released_node < current_menu->list->size()) {
           current_menu->selected = released_node;
-          std::function<void()> action = current_menu->list->get(released_node).callable;
-          action();
+          const MenuNode node = current_menu->list->get(released_node);
+          this->runNode(node);
           x = -1;
           y = -1;
           return;
@@ -8845,7 +8883,7 @@ void MenuFunctions::main(uint32_t currentTime)
           }
         }
         if(menu_button == SELECT_BUTTON) {
-          current_menu->list->get(current_menu->selected).callable();
+          this->runNode(current_menu->list->get(current_menu->selected));
         }
         else {
           if ((wifi_scan_obj.currentScanMode == WIFI_SCAN_OFF) ||
@@ -9071,7 +9109,7 @@ void MenuFunctions::main(uint32_t currentTime)
       #endif
 
       if(c_btn_press){
-        current_menu->list->get(current_menu->selected).callable();
+        this->runNode(current_menu->list->get(current_menu->selected));
       }
 
     #endif
@@ -9927,6 +9965,10 @@ void MenuFunctions::RunSetup()
     this->addNodes(&mainMenu, "WiFi Sensing", TFTCYAN, WIFI, [this]() {
       this->changeMenu(&wifiSenseMenu, true);
     });
+    this->addNodes(&mainMenu, "Police Detector", TFTRED, SCANNERS, [this]() {
+      shark_police_obj.run();
+      this->changeMenu(&mainMenu, true);
+    });
     this->addNodes(&mainMenu, "Shark Lab", TFTMAGENTA, SCANNERS, [this]() {
       this->changeMenu(&sharkLabMenu, true);
     });
@@ -10011,6 +10053,9 @@ void MenuFunctions::RunSetup()
     sharkLabMenu.parentMenu = &mainMenu;
     this->addNodes(&sharkLabMenu, text09, TFTLIGHTGREY, 0, [this]() {
       this->changeMenu(sharkLabMenu.parentMenu, true);
+    });
+    this->addNodes(&sharkLabMenu, "Safety Check", TFTGREEN, SCANNERS, [this]() {
+      shark_lab_obj.safetyCheck(); this->changeMenu(&sharkLabMenu, true);
     });
     this->addNodes(&sharkLabMenu, "SHARK GUARD (all-in-1)", TFTRED, SCANNERS, [this]() {
       shark_lab_obj.sharkGuard(); this->changeMenu(&sharkLabMenu, true);
@@ -11949,6 +11994,10 @@ void MenuFunctions::RunSetup()
       this->changeMenu(&themeMenu, true);
     });
     #ifdef HAS_BT
+      this->addNodes(&deviceMenu, "Phone App", TFTGREEN, BLUETOOTH, [this]() {
+        shark_link_obj.screen();
+        this->changeMenu(&deviceMenu, true);
+      });
       // BadUSB over BLE. Active/offensive, so it lives here rather than in the
       // receive-only Cyber Defense menu.
       this->addNodes(&deviceMenu, "BadUSB Tools", TFTRED, EAPOL, [this]() {
@@ -12269,6 +12318,10 @@ void MenuFunctions::RunSetup()
     wifi_scan_obj.currentScanMode = WIFI_SCAN_OFF;
     this->changeMenu(infoMenu.parentMenu, true);
   });
+
+  #ifdef MARAUDER_V8
+    this->organizeMenus();
+  #endif
 
   Serial.println("Changing to main menu...");
 
@@ -12995,6 +13048,144 @@ uint16_t MenuFunctions::getColor(uint16_t color) {
 }
 
 // Function to change menu
+// Starts a tile. While it runs, "back to the menu that built me" means the menu
+// it was opened from (SharkMenuMap.h).
+void MenuFunctions::runNode(const MenuNode& node) {
+  if (!node.callable) return;
+  #if defined(MARAUDER_V8) && defined(HAS_BT)
+    const bool alone = sharkphone::deviceOnly(node.name.c_str());
+    if (shark_link_obj.fromPhone() && (alone || shark_link_obj.locked())) {
+      TFT_eSPI& tft = display_obj.tft;
+      tft.setFreeFont(NULL); tft.setTextSize(1);
+      wdPanel(tft, 10, 120, tft.width() - 20, 70, WD_SURFACE, WD_EDGE, WD_CYAN);
+      tft.setTextDatum(MC_DATUM); tft.setTextColor(WD_CYAN, WD_SURFACE);
+      tft.drawString("ONLY ON THE DEVICE", tft.width() / 2, 145, 2);
+      tft.drawString("Start this one here", tft.width() / 2, 168, 2);
+      tft.setTextDatum(TL_DATUM);
+      uint16_t x, y;                                   // the phone still sees the screen
+      for (const uint32_t t = millis(); millis() - t < 1500; delay(10)) display_obj.updateTouch(&x, &y);
+      this->changeMenu(current_menu, true);
+      return;
+    }
+    if (alone) shark_link_obj.lock(true);
+  #endif
+  #ifdef MARAUDER_V8
+    menu_homes.start(node.built, this->idOf(current_menu));
+    node.callable();
+    menu_homes.end(node.built);
+  #else
+    node.callable();
+  #endif
+  #if defined(MARAUDER_V8) && defined(HAS_BT)
+    const uint8_t m = wifi_scan_obj.currentScanMode;
+    if (m == WIFI_SCAN_OFF || m == WIFI_CONNECTED || m == SHOW_INFO) this->phoneLock();
+    else if (alone) shark_link_obj.lock(true);         // it runs on after this
+  #endif
+}
+
+#ifdef MARAUDER_V8
+// Menus with attacks in them close the phone out; a menu this doesn't know, such
+// as a picker, leaves it as it was.
+void MenuFunctions::phoneLock() {
+  #ifdef HAS_BT
+    const Menu* const m = current_menu;
+    for (const Menu* d : {&wifiAttackMenu, &bluetoothAttackMenu, &badusbMenu, &wifiPrankMenu, &btPrankMenu, &setMacMenu, &genAPMacMenu,
+                          &cloneAPMacMenu, &evilPortalMenu, &htmlMenu, this->menuOf(sharkmenu::M_TARGETS), this->menuOf(sharkmenu::M_SERVICES)})
+      if (m == d) { shark_link_obj.lock(true); return; }
+    if (this->idOf(m) != sharkmenu::M_NONE) shark_link_obj.lock(false);
+  #endif
+}
+
+Menu* MenuFunctions::menuOf(uint8_t id) {
+  switch (id) {
+    case sharkmenu::M_MAIN: return &mainMenu;
+    case sharkmenu::M_WIFI: return &wifiMenu;
+    case sharkmenu::M_BT: return &bluetoothMenu;
+    #ifdef HAS_GPS
+      case sharkmenu::M_GPS: return &gpsMenu;
+    #endif
+    case sharkmenu::M_DEVICE: return &deviceMenu;
+    case sharkmenu::M_PRANK: return &prankMenu;
+    case sharkmenu::M_BT_PRANK: return &btPrankMenu;
+    case sharkmenu::M_SENSE: return &wifiSenseMenu;
+    case sharkmenu::M_SERVICES: return &wifiScannerMenu;
+    case sharkmenu::M_DEFENSE: return &sharkDefenseMenu;
+    case sharkmenu::M_LAB: return &sharkLabMenu;
+    case sharkmenu::M_APPHACK: return &appHackMenu;
+    case sharkmenu::M_WIFI_SNIFF: return &wifiSnifferMenu;
+    case sharkmenu::M_WIFI_GENERAL: return &wifiGeneralMenu;
+    case sharkmenu::M_BT_SNIFF: return &bluetoothSnifferMenu;
+    case sharkmenu::M_PROTECT: return &protectMenu;
+    case sharkmenu::M_DETECT: return &detectMenu;
+    case sharkmenu::M_NETWORK: return &networkMenu;
+    case sharkmenu::M_FIND: return &findMenu;
+    case sharkmenu::M_TRAFFIC: return &trafficMenu;
+    case sharkmenu::M_CONNECT: return &connectMenu;
+    case sharkmenu::M_TARGETS: return &targetsMenu;
+    case sharkmenu::M_FILES: return &filesMenu;
+    case sharkmenu::M_SAFETY: return &safetyMenu;
+  }
+  return nullptr;
+}
+
+uint8_t MenuFunctions::idOf(const Menu* menu) {
+  for (uint8_t i = sharkmenu::M_MAIN; menu && i < sharkmenu::M_COUNT; i++) if (this->menuOf(i) == menu) return i;
+  return 0;
+}
+
+// Sorts the finished menus into the groups of SharkMenuMap.h, once at start.
+void MenuFunctions::organizeMenus() {
+  using namespace sharkmenu;
+  int tools = 0;
+  const int left = organize(
+    [this](uint8_t id) -> LinkedList<MenuNode>* { Menu* m = this->menuOf(id); return m ? m->list : nullptr; },
+    [this](uint8_t id, bool was_there) {
+      Menu* m = this->menuOf(id);
+      const bool group = id >= M_PROTECT;
+      if (!m || (!was_there && !group)) return;              // no GPS module
+      m->list = new LinkedList<MenuNode>();
+      if (id != M_MAIN && !Homes::emptied(id))
+        this->addNodes(m, text09, TFTLIGHTGREY, 0, [this, m]() { this->changeMenu(m->parentMenu, true); });
+    },
+    [this, &tools](uint8_t to, uint8_t from, MenuNode node, const char* rename) {
+      if (rename) node.name = rename;
+      node.built = to == from ? 0 : from;
+      this->menuOf(to)->list->add(node);
+      tools++;
+    },
+    [this](uint8_t to, const char* name) {
+      uint8_t color = TFTGREEN, icon = GENERAL_APPS;
+      Menu* opens = nullptr;
+      for (const Group& g : SHARK_GROUPS) if (same(g.name, name)) {
+        opens = this->menuOf(g.id);
+        switch (g.id) {
+          case M_NETWORK:  color = TFTORANGE;  icon = PORT_SCAN_ICON; break;
+          case M_PROTECT:  color = TFTGREEN;   icon = EAPOL; break;
+          case M_DETECT:   color = TFTRED;     icon = SCANNERS; break;
+          case M_FIND:     color = TFTCYAN;    icon = SCANNERS; break;
+          case M_TRAFFIC:  color = TFTYELLOW;  icon = PACKET_MONITOR; break;
+          case M_CONNECT:  color = TFTWHITE;   icon = WIFI; break;
+          case M_TARGETS:  color = TFTMAGENTA; icon = KEYBOARD_ICO; break;
+          case M_SERVICES: color = TFTCYAN;    icon = SCANNERS; break;
+          case M_FILES:    color = TFTORANGE;  icon = SD_UPDATE; break;
+          case M_SAFETY:   color = TFTYELLOW;  icon = KEYBOARD_ICO; break;
+          default: break;
+        }
+      }
+      if (opens) this->addNodes(this->menuOf(to), name, color, icon, [this, opens]() { this->changeMenu(opens, true); });
+    },
+    [](LinkedList<MenuNode>* list) { delete list; });
+
+  for (const Group& g : SHARK_GROUPS) { Menu* m = this->menuOf(g.id); m->name = g.name; m->parentMenu = this->menuOf(g.parent); }
+  for (const Row& e : SHARK_EMPTIED) menu_homes.home[e.from] = e.to;
+  prankMenu.name = "Fun";
+  saveFileMenu.parentMenu = &filesMenu;
+  sdDeleteMenu.parentMenu = &filesMenu;
+  wifiIPMenu.parentMenu = &networkMenu;
+  Serial.printf("[MENU] %d tools in groups, %d without one\n", tools, left);
+}
+#endif
+
 void MenuFunctions::changeMenu(Menu* menu, bool simple_change) {
   if (!simple_change) {
     //display_obj.initScrollValues();
@@ -13006,7 +13197,14 @@ void MenuFunctions::changeMenu(Menu* menu, bool simple_change) {
 	  backlightOn();
     #endif
   }
+  #ifdef MARAUDER_V8
+    // A moved tool asks for the menu that built it; show the one it lives in now.
+    if (Menu* home = this->menuOf(menu_homes.home[this->idOf(menu)])) menu = home;
+  #endif
   current_menu = menu;
+  #if defined(MARAUDER_V8) && defined(HAS_BT)
+    this->phoneLock();
+  #endif
 
   current_menu->selected = 0;
 

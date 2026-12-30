@@ -2,12 +2,13 @@
 #include <cstdio>
 #include <memory>
 #include "canvas.h"
+#include "../tft_espi_c5/green_filter.h"
 #include "../../m5shark/SharkSenseView.h"
 #include "sim.h"
 using namespace sense;
 
 int main(int argc, char** argv) {
-  const Palette pal[2] = {{0x07FF, 0x063A, 0x036F, 0xFFFF, 0xC618, 0x8410, 0x29C8, 0x1904, 0xFD20, 0xF967},
+  const Palette pal[2] = {{0x07E8, 0x0626, 0x03A2, 0x77EE, 0x4EC9, 0x0504, 0x02A1, 0x0121, 0x6FE6, 0x8FE0},
                           {0x07E0, 0x05E0, 0x0300, 0xAFF5, 0x07E0, 0x06E0, 0x0240, 0x0120, 0xFFE0, 0xF800}};
   const int COLS = 5, ROWS = 3, GAP = 8;
   Canvas sheet(COLS * (VW + GAP) + GAP, ROWS * (VH + GAP) + GAP);
@@ -44,7 +45,7 @@ int main(int argc, char** argv) {
   shot(0, [&](auto& v) { v.waves(l, .6f, false, s.t); });
   FILE* f = fopen(argc > 1 ? argv[1] : "views.ppm", "wb");
   fprintf(f, "P6 %d %d 255\n", sheet.W, sheet.H);
-  for (uint16_t c : sheet.px) { fputc((c >> 11) * 255 / 31, f); fputc(((c >> 5) & 63) * 255 / 63, f); fputc((c & 31) * 255 / 31, f); }
+  for (uint16_t c : sheet.px) { if (c != 0x4208) c = tftGreen(c); fputc((c >> 11) * 255 / 31, f); fputc(((c >> 5) & 63) * 255 / 63, f); fputc((c & 31) * 255 / 31, f); }
   fclose(f);
   return over;
 }

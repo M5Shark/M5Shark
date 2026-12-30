@@ -1,6 +1,8 @@
+#include "SharkMem.h"
 #include "Display.h"
 #include "DisplayLine.h"
 #include "lang_var.h"
+#include "SharkLink.h"
 
 #ifdef MARAUDER_V8
   #include "SharkTheme.h"
@@ -45,6 +47,18 @@ int8_t Display::menuButton(uint16_t *x, uint16_t *y, bool pressed, bool check_ho
 }
 
 uint8_t Display::updateTouch(uint16_t *x, uint16_t *y, uint16_t threshold) {
+  #if defined(HAS_SCREEN) && defined(MARAUDER_V8) && defined(HAS_BT)
+    shark_link_obj.poll();   // tools with their own loop still answer the phone app
+    if (shark_link_obj.touched(x, y)) return 1;
+    const uint8_t pressed = this->readPanel(x, y, threshold);
+    if (pressed) shark_link_obj.deviceTouch();
+    return pressed;
+  #else
+    return this->readPanel(x, y, threshold);
+  #endif
+}
+
+uint8_t Display::readPanel(uint16_t *x, uint16_t *y, uint16_t threshold) {
   #ifdef HAS_ILI9341
     if (!this->headless_mode) {
       #ifdef HAS_CAP_TOUCH
@@ -199,6 +213,10 @@ void Display::setCalData(bool landscape) {
 // Function to prepare the display and the menus
 void Display::RunSetup() {
   run_setup = false;
+
+  #ifdef MARAUDER_V8
+    tftMirror.begin((uint16_t*)sharkBig(ScreenMirror::PIXELS * 2));   // the phone app shows this copy
+  #endif
 
   // Need to declare new
   display_buffer = new LinkedList<String>();

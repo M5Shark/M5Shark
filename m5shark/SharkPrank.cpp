@@ -10,6 +10,7 @@
 #include "Display.h"
 #include "MenuFunctions.h"
 #include "WiFiScan.h"
+#include "SharkLink.h"
 #include "SharkMonkeyImg.h"
 #ifdef HAS_SD
   #include <SD.h>
@@ -211,6 +212,9 @@ void SharkPrank::status(const char* l1, const char* l2, const char* l3, uint16_t
 
 int SharkPrank::control() {
   uint16_t tx, ty;
+  #ifdef HAS_BT
+    if (shark_link_obj.takeBack()) return 0;
+  #endif
   // 350 threshold: the same value the shared dashboards use so light
   // taps register through the case (the default 600 eats them).
   if (!display_obj.updateTouch(&tx, &ty, 350)) return -1;
@@ -651,7 +655,7 @@ void SharkPrank::bleRadar() {
     if (c == 0) { bleStop(); return; }
     if (c == 1 && !running) {
       bleStop();
-      if (!wifi_scan_obj.ensureBLE("")) {
+      if (!wifi_scan_obj.ensureBLE("", true)) {
         status("BT LOCKED", "crash guard active", "", WD_AMBER);
       } else {
         NimBLEScan* scan = NimBLEDevice::getScan();
@@ -720,7 +724,7 @@ void SharkPrank::bleHunt() {
     if (c == 0) { bleStop(); return; }
     if (c == 1 && !running) {
       bleStop();
-      if (!wifi_scan_obj.ensureBLE("")) {
+      if (!wifi_scan_obj.ensureBLE("", true)) {
         status("BT LOCKED", "crash guard active", "", WD_AMBER);
       } else {
         // interval + window pair; window alone 0 would scan nothing.
@@ -836,7 +840,7 @@ void SharkPrank::sharkHuntSeeker() {
     if (c == 0) { bleStop(); return; }
     if (c == 1 && !running) {
       bleStop();
-      if (!wifi_scan_obj.ensureBLE("")) {
+      if (!wifi_scan_obj.ensureBLE("", true)) {
         status("BT LOCKED", "crash guard active", "", WD_AMBER);
       } else {
         // interval + window pair; window alone 0 would scan nothing.

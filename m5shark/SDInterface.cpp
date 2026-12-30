@@ -112,16 +112,16 @@ void SDInterface::listDirToLinkedList(LinkedList<String>* file_names, String str
     File dir = SD.open(str_dir);
     while (true)
     {
-      File entry = dir.openNextFile();
-      if (!entry)
-      {
+      // Only reads the names. Opening every file took 7 seconds on a full card.
+      bool is_dir = false;
+      String file_name = dir.getNextFileName(&is_dir);
+      if (file_name == "")
         break;
-      }
 
-      if (entry.isDirectory())
+      if (is_dir)
         continue;
 
-      String file_name = entry.name();
+      file_name = file_name.substring(file_name.lastIndexOf('/') + 1);
       if (ext != "") {
         if (file_name.endsWith(ext)) {
           file_names->add(file_name);

@@ -1,10 +1,14 @@
 #include "esp_random.h"
+#include "SharkMem.h"
 #include "WiFiScan.h"
 #include <Preferences.h>
 
 #ifdef MARAUDER_V8
   #include "SharkTheme.h"
   #include "SharkWeb.h"
+  #ifdef HAS_BT
+    #include "SharkLink.h"
+  #endif
   // Scan title strip is drawn as a sleek ctOS header (light title on black with
   // an accent underline, set up in setupScanDisplayArea) rather than a solid
   // colored bar, so the header clears to black here. Other boards keep the bar.
@@ -14,6 +18,7 @@
 #endif
 
 #include "SharkSenseCore.h"
+#include "SharkSense.h"
 static portMUX_TYPE shark_ruview_csi_mux = portMUX_INITIALIZER_UNLOCKED;
 static portMUX_TYPE shark_wifi_passive_ui_mux = portMUX_INITIALIZER_UNLOCKED;
 // The promiscuous callback runs in the Wi-Fi driver task while the dashboard
@@ -38,7 +43,7 @@ static constexpr uint32_t SHARK_RUVIEW_SAMPLE_MS = 500;
 static const uint8_t *g_filter_bssid = nullptr;
 uint8_t *current_act = nullptr;
 
-MacEntry WiFiScan::mac_entries[mac_history_len_half];
+MacEntry* WiFiScan::mac_entries = nullptr;
 uint8_t WiFiScan::mac_entry_state[mac_history_len_half];
 WiFiEventId_t WiFiScan::eventId;
 String WiFiScan::lastClientMAC = "N/A";
@@ -981,6 +986,9 @@ extern "C" {
               wifi_scan_obj.bt_skimmer_last_name = skimmer_name;
               wifi_scan_obj.bt_skimmer_last_mac = skimmer_mac;
               wifi_scan_obj.bt_skimmer_last_rssi = skimmer_rssi;
+              #ifdef MARAUDER_V8
+                shark_link_obj.alert(1, sharkphone::SKIMMER, "Radio often used in card skimmers");
+              #endif
 
               bool existing = false;
               for (int i = 0; i < card_skimmers->size(); i++) {
@@ -2001,6 +2009,9 @@ void WiFiScan::bleBootOk() {
 void WiFiScan::bleSoftStop() {
   #ifdef HAS_BT
     NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
+    #ifdef MARAUDER_V8
+      if (shark_link_obj.live()) adv = nullptr;   // that one is the phone link's
+    #endif
     if (adv) adv->stop();
     if (pBLEScan) {
       pBLEScan->stop();
@@ -2010,8 +2021,11 @@ void WiFiScan::bleSoftStop() {
   #endif
 }
 
-bool WiFiScan::ensureBLE(const char* name) {
+bool WiFiScan::ensureBLE(const char* name, bool listen_only) {
   #ifdef HAS_BT
+    #ifdef MARAUDER_V8
+      if (!listen_only) shark_link_obj.suspend();   // the phone link steps aside for the tool
+    #endif
     if (this->ble_guard_locked) {
       Serial.println(F("[BT] refused: locked by crash guard (auto re-enables after clean boots)"));
       return false;
@@ -2040,6 +2054,11 @@ bool WiFiScan::ensureBLE(const char* name) {
       this->ble_initialized = true;
     }
 
+    #ifdef MARAUDER_V8
+      // The link may have loaded the stack: the tool still owns it now, so that
+      // stopping the tool stops its scan.
+      if (!shark_link_obj.bringingUp()) this->ble_initialized = true;
+    #endif
     pBLEScan = NimBLEDevice::getScan();
     return true;
   #else
@@ -2165,6 +2184,7 @@ void WiFiScan::RunSetup() {
     mac_history = (struct mac_addr*) ps_malloc(mac_history_len * sizeof(struct mac_addr));
   #endif
 
+  if (!mac_entries) mac_entries = (MacEntry*)sharkBig(mac_history_len_half * sizeof(MacEntry));
   for (int i = 0; i < mac_history_len_half; i++)
     mac_entry_state[i] = 0;
 
@@ -2598,9 +2618,20 @@ static bool sharkIsBtToolMode(uint8_t m) {
   #endif
 }
 
+// These send over Bluetooth or connect to something, so they need it alone.
+static bool sharkBtToolSends(uint8_t m) {
+  #ifdef HAS_BT
+    return m == BT_ATTACK_SOUR_APPLE || m == BT_ATTACK_SWIFTPAIR_SPAM || m == BT_ATTACK_SPAM_ALL ||
+           m == BT_ATTACK_SAMSUNG_SPAM || m == BT_ATTACK_GOOGLE_SPAM || m == BT_ATTACK_FLIPPER_SPAM ||
+           m == BT_ATTACK_APPLE_JUICE || m == BT_ATTACK_FINDMY_LIVE || m == BT_SPOOF_AIRTAG || m == BT_FINDMY_SOUND;
+  #else
+    (void)m; return false;
+  #endif
+}
+
 void WiFiScan::StartScan(uint8_t scan_mode, uint16_t color) {
   #ifdef HAS_BT
-    if (sharkIsBtToolMode(scan_mode) && !this->ensureBLE()) {
+    if (sharkIsBtToolMode(scan_mode) && !this->ensureBLE("", !sharkBtToolSends(scan_mode))) {
       // BLE is locked by the crash guard. Tell the operator on-screen (the
       // menu redraws itself after this returns) and refuse the tool start.
       #ifdef HAS_SCREEN
@@ -2746,6 +2777,14 @@ void WiFiScan::StartScan(uint8_t scan_mode, uint16_t color) {
   else if (scan_mode == WIFI_SCAN_AP)
     RunBeaconScan(scan_mode, color);
   else if (scan_mode == WIFI_SCAN_WAR_DRIVE) {
+    // Every drive starts with an empty memory. The dashboard skips the old
+    // screen code that used to clear it, so a second drive at the same place
+    // counted 0 networks and 0 Bluetooth devices.
+    for (int i = 0; i < mac_history_len; i++)
+      memset(mac_history[i].bytes, 0, sizeof(mac_history[i].bytes));
+    this->mac_history_cursor = 0;
+    this->wardrive_channel_index = 0;
+    this->ble_scanning = false;
     #ifdef HAS_BT
       RunBluetoothScan(scan_mode, color);
     #endif
@@ -5291,6 +5330,9 @@ void WiFiScan::RunPwnScan(uint8_t scan_mode, uint16_t color) {
 #ifdef HAS_NIMBLE_2
 
 void WiFiScan::createNimbleClient() {
+  #ifdef MARAUDER_V8
+    shark_link_obj.suspend();
+  #endif
   NimBLEDevice::init("Tracker-Client");
 
   /*
@@ -5826,6 +5868,9 @@ void WiFiScan::executeFindMyLive(uint32_t current_time) {
 }
 
 void WiFiScan::initializeFindMyScan() {
+  #ifdef MARAUDER_V8
+    shark_link_obj.suspend();
+  #endif
   NimBLEDevice::init("");
   pBLEScan = NimBLEDevice::getScan();
 
@@ -6303,10 +6348,13 @@ void WiFiScan::executeWarDrive() {
         this->wardrive_channel_index++;
 
         #ifdef HAS_DUAL_BAND
-          WiFi.scanNetworks(true, true, false, 80, scan_channel);
+          const bool scan_started = WiFi.scanNetworks(true, true, false, 80, scan_channel) != WIFI_SCAN_FAILED;
         #else
-          WiFi.scanNetworks(true, true, false, 125, scan_channel);
+          const bool scan_started = WiFi.scanNetworks(true, true, false, 125, scan_channel) != WIFI_SCAN_FAILED;
         #endif
+        if (!scan_started)
+          Serial.printf("[WARDRIVE] Wi-Fi scan on channel %u did not start, %u bytes free\n",
+                        scan_channel, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
       }
     }
   #endif
@@ -6737,7 +6785,10 @@ void WiFiScan::RunDeauthScan(uint8_t scan_mode, uint16_t color) {
     esp_wifi_set_country(&country);
     esp_event_loop_create_default();
   #endif
-  esp_wifi_set_ps(WIFI_PS_NONE);
+  #ifdef HAS_BT
+    if (!NimBLEDevice::isInitialized())   // the driver aborts when Bluetooth is loaded
+  #endif
+      esp_wifi_set_ps(WIFI_PS_NONE);
   this->setWiFiMode(WIFI_MODE_NULL, beaconSnifferCallback);
   this->changeChannel(this->set_channel);
   this->wifi_initialized = true;
@@ -8993,6 +9044,11 @@ void WiFiScan::RunRuViewCSI(uint8_t scan_mode, uint16_t color) {
     }
 
     ruview_active = true;
+    #if defined(HAS_SCREEN) && defined(MARAUDER_V8)
+      // Do not depend on whatever the router happens to send.
+      if (!shark_sense_obj.trafficStart())
+        Serial.println("[SHARK RUVIEW] ping failed; using passing traffic only");
+    #endif
     ruview_started_ms = millis();
     ruview_last_sample_ms = ruview_started_ms;
     Serial.println("[SHARK RUVIEW] local CSI sensing started; raw CSI storage/network output disabled");
@@ -9005,6 +9061,9 @@ void WiFiScan::RunRuViewCSI(uint8_t scan_mode, uint16_t color) {
 
 void WiFiScan::shutdownRuViewCSI() {
   ruview_active = false;
+  #if defined(HAS_SCREEN) && defined(MARAUDER_V8)
+    shark_sense_obj.trafficStop();
+  #endif
   #if defined(CONFIG_SOC_WIFI_CSI_SUPPORT) && CONFIG_SOC_WIFI_CSI_SUPPORT
     esp_wifi_set_csi(false);
     esp_wifi_set_csi_rx_cb(nullptr, nullptr);
@@ -9095,6 +9154,15 @@ void WiFiScan::updateRuViewCSI(uint32_t currentTime) {
       ruview_started_ms = currentTime - (SHARK_RUVIEW_CALIBRATION_MS - 3000);
       ruview_low_traffic = true;
     }
+  }
+
+  static uint32_t last_report = 0;
+  if (currentTime - last_report >= 2000) {
+    last_report = currentTime;
+    Serial.printf("[SHARK RUVIEW] %s frames=%lu total=%lu rssi=%d energy=%.2f limit=%.2f\n",
+                  !ruview_calibrated ? "calibrating" : ruview_motion ? "MOTION" : "clear",
+                  static_cast<unsigned long>(frames), static_cast<unsigned long>(ruview_total_frames),
+                  ruview_rssi, ruview_energy, ruview_threshold);
   }
 
   memmove(ruview_trace, ruview_trace + 1, sizeof(ruview_trace) - 1);
@@ -14247,6 +14315,9 @@ void WiFiScan::runFoxHunt(uint32_t currentTime) {
     uint32_t rate = this->deauth_hits;
     this->deauth_hits = 0;
     this->deauth_alarm_rate = rate;          // passive dashboard reads this
+    #if defined(MARAUDER_V8) && defined(HAS_BT)
+      if (rate >= THRESH) shark_link_obj.alert(2, sharkphone::ATTACK, "Someone is cutting Wi-Fi connections");
+    #endif
 
     TFT_eSPI& tft = display_obj.tft;
     const int16_t y = 34, h = 18;

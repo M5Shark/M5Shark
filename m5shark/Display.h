@@ -141,6 +141,7 @@ class Display
 
     int8_t menuButton(uint16_t *x, uint16_t *y, bool pressed, bool check_hold = false);
     uint8_t updateTouch(uint16_t *x, uint16_t *y, uint16_t threshold = 600);
+    uint8_t readPanel(uint16_t *x, uint16_t *y, uint16_t threshold);   // the real screen only
     bool isTouchHeld(uint16_t threshold = 600);
     void tftDrawGraphObjects(byte x_scale);
     void tftDrawEapolColorKey(bool filter = false);

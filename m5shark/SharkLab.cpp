@@ -14,6 +14,7 @@
 #include "SharkTheme.h"
 #include "Display.h"
 #include "MenuFunctions.h"
+#include "SharkLink.h"
 #include "WiFiScan.h"
 #ifdef HAS_SD
   #include <SD.h>
@@ -96,6 +97,7 @@ namespace {
   uint16_t g_tx = 0, g_ty = 0;
   int control() {
     uint16_t tx, ty;
+    if (shark_link_obj.takeBack()) return 0;
     if (!display_obj.updateTouch(&tx, &ty, 350)) return -1;
     while (display_obj.updateTouch(&tx, &ty, 350)) delay(10);
     g_tx = tx; g_ty = ty;
@@ -104,6 +106,13 @@ namespace {
     if (tx < 80) return 0;
     if (tx < 162) return 1;
     return 2;
+  }
+
+  // The phone app gets it too.
+  void tellPhone(uint8_t level, uint8_t kind, const String& s) {
+    #if defined(HAS_BT)
+      shark_link_obj.alert(level, kind, s.c_str());
+    #endif
   }
 
   // Draws a string clipped to max_w pixels.
@@ -163,7 +172,7 @@ namespace {
 namespace {
   struct ZbFrame { uint8_t len, ch; int8_t rssi; uint8_t lqi; uint8_t d[127]; };
   const uint8_t ZB_RING = 32;
-  ZbFrame zb_ring[ZB_RING];
+  ZbFrame* zb_ring = nullptr;                // fast memory (an interrupt fills it), only while the tool is open
   volatile uint8_t zb_head = 0, zb_tail = 0;
   volatile uint32_t zb_drop = 0;
   volatile bool zb_on = false;
@@ -355,10 +364,11 @@ void SharkLab::zigbeeSniffer() {
   msg("802.15.4 SNIFF", "Zigbee, Thread, Matter", "WiFi pauses while sniffing", WD_DIM);
   while (true) {
     int c = control();
-    if (c == 0) { stop(); if (zb_net) { free(zb_net); zb_net = nullptr; } return; }
+    if (c == 0) { stop(); if (zb_net) { free(zb_net); zb_net = nullptr; } free(zb_ring); zb_ring = nullptr; return; }
     if (c == 1 && !running) {
       if (!zb_net) zb_net = (ZbNet*)calloc(ZB_MAXNET, sizeof(ZbNet));
-      if (!zb_net) { msg("NO MEMORY", "", "", WD_RED); continue; }
+      if (!zb_ring) zb_ring = (ZbFrame*)heap_caps_calloc(ZB_RING, sizeof(ZbFrame), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+      if (!zb_net || !zb_ring) { msg("NO MEMORY", "", "", WD_RED); continue; }
       zb_nnet = 0; zb_total = zb_acks = zb_drop = 0;
       memset(zb_chfr, 0, sizeof(zb_chfr));
       // The 2.4 GHz radio is shared: park WiFi and BLE so 802.15.4 owns it.
@@ -366,6 +376,7 @@ void SharkLab::zigbeeSniffer() {
       WiFi.disconnect(true);
       WiFi.mode(WIFI_OFF);
       #ifdef HAS_BT
+        shark_link_obj.suspend();
         if (wifi_scan_obj.ble_initialized) wifi_scan_obj.bleSoftStop();
       #endif
       zb_head = zb_tail = 0;
@@ -1028,6 +1039,7 @@ void SharkLab::arpGuard() {
       else if (shared) why = "MAC SHARED WITH " + ipStr(shared_ip);
       if (why.length() && !alarm) {
         alarm = true; changes++;
+        tellPhone(2, sharkphone::NETWORK, "Your router changed, maybe a spoof");
         #ifdef HAS_SD
           if (logp.length()) {
             File f = SD.open(logp, FILE_APPEND);
@@ -1367,7 +1379,7 @@ void SharkLab::evilTwin() {
       TwinRow& t = rows[nrows++];
       strlcpy(t.ssid, aps[i].ssid, sizeof(t.ssid));
       t.naps = cnt;
-      if (open && closed)  { t.sev = 3; snprintf(t.why, sizeof(t.why), "OPEN clone of secured net ch%u", oc); }
+      if (open && closed)  { t.sev = 3; tellPhone(2, sharkphone::FAKE, String("Open copy of ") + aps[i].ssid); snprintf(t.why, sizeof(t.why), "OPEN clone of secured net ch%u", oc); }
       else if (authDiff)   { t.sev = 2; strlcpy(t.why, "APs use different security", sizeof(t.why)); }
       else if (vendDiff)   { t.sev = 1; snprintf(t.why, sizeof(t.why), "different vendors, both %s", authName(aps[i].auth)); }
       else                 { t.sev = 0; strlcpy(t.why, "same vendor + security (mesh)", sizeof(t.why)); }
@@ -1450,7 +1462,7 @@ namespace {
   }
 
   bool bleListenStart() {
-    if (!wifi_scan_obj.ensureBLE("")) return false;
+    if (!wifi_scan_obj.ensureBLE("", true)) return false;
     NimBLEScan* s = NimBLEDevice::getScan();
     s->stop();
     s->clearResults();
@@ -1459,7 +1471,7 @@ namespace {
     s->setMaxResults(0);                       // don't keep a result list
     s->setActiveScan(false);
     s->setInterval(60);
-    s->setWindow(60);
+    s->setWindow(shark_link_obj.live() ? 45 : 60);   // leave room for the phone app
     return s->start(0, false, true);
   }
 
@@ -1580,6 +1592,9 @@ void SharkLab::trackerWatch() {
     tft.drawString(String("watching ") + mins(running ? now - t0 : 0) + "   trackers " + ntk, 6, 50, 1);
     const int per = 6, pages = ntk ? (ntk + per - 1) / per : 1;
     rightText(String(page + 1) + "/" + pages, 50, 1);
+    static int told = 0;
+    if (follow > told) tellPhone(2, sharkphone::TRACKER, "A tracker is near you for 10 min");
+    told = follow;
     if (follow) {
       tft.fillRect(0, 60, tft.width(), 18, WD_RED);
       tft.setTextDatum(MC_DATUM);
@@ -1761,6 +1776,7 @@ void SharkLab::bleSpamDetect() {
         if (rate[k] > SPAM_ADDRS) {
           if (millis() >= alarmUntil) {
             attacks++;
+            tellPhone(2, sharkphone::SPAM, "Someone sends fake Bluetooth popups");
             #ifdef HAS_SD
               if (logp.length()) {
                 File f = SD.open(logp, FILE_APPEND);
@@ -1950,6 +1966,7 @@ void SharkLab::camFinder() {
           }
         }
       #endif
+      { uint8_t o[CS_MAX]; int n; camOrder(o, n); if (naps + n) tellPhone(1, sharkphone::CAMERA, "Possible camera close to you"); }
       frame("HIDDEN CAM FINDER", false, "SCAN", "STOP");
       drawResults();
     }
@@ -2304,6 +2321,7 @@ void SharkLab::newDeviceAlert() {
       last = millis();
       if (fresh) {
         alerts += fresh;
+        tellPhone(1, sharkphone::NETWORK, String("New device on your Wi-Fi ") + ipStr(d[newest].ip));
         alarmUntil = millis() + 60000;
         page = 0;
         #ifdef HAS_SD
@@ -2407,7 +2425,7 @@ namespace {
   }
 }
 
-void SharkLab::sharkGuard() {
+void SharkLab::sharkGuard(bool now) {
   TFT_eSPI& tft = T();
   ge = (GEvent*)calloc(GE_MAX, sizeof(GEvent));
   gw = (GWifi*)calloc(1, sizeof(GWifi));
@@ -2438,6 +2456,9 @@ void SharkLab::sharkGuard() {
       if (ble) bleListenStop();
     #endif
     ble = false;
+    #if defined(HAS_BT)
+      shark_link_obj.guard_on = false;
+    #endif
   };
   auto draw = [&]() {
     clearBody();
@@ -2476,7 +2497,8 @@ void SharkLab::sharkGuard() {
   frame("SHARK GUARD", false);
   msg("READY", "every detector at once:", "deauth, twins, spam, trackers, pwn", WD_DIM);
   while (true) {
-    int c = control();
+    int c = now ? 1 : control();
+    now = false;
     if (c == 0) {
       stopAll();
       #if defined(HAS_BT)
@@ -2499,6 +2521,9 @@ void SharkLab::sharkGuard() {
       esp_wifi_set_promiscuous(true);
       #if defined(HAS_BT)
         ble = bleListenStart();
+      #endif
+      #if defined(HAS_BT)
+        shark_link_obj.guard_on = true;
       #endif
       running = true; warmed = false; t0 = warm = lastSec = millis();
       frame("SHARK GUARD", true);
@@ -2534,6 +2559,7 @@ void SharkLab::sharkGuard() {
         deauthRate = de;
         if (de >= (lan ? 10u : 4u) && millis() > deauthCool) {
           deauthCool = millis() + 15000; threat = 2;
+          tellPhone(2, sharkphone::ATTACK, "Someone is cutting Wi-Fi connections");
           gEvent(2, String("DEAUTH ATTACK ") + de + "/s from " + macStr(src).substring(9) + " " + dr, logp);
         }
         if (millis() - warm > 10000) {            // after learning the area
@@ -2541,12 +2567,14 @@ void SharkLab::sharkGuard() {
           if (!warmed) warmed = true;              // first window = learning the area
           else if (nb > 40 && millis() > beaconFloodCool) {
             beaconFloodCool = millis() + 30000; if (threat < 2) threat = 2;
+            tellPhone(2, sharkphone::FAKE, "Many made-up Wi-Fi networks");
             gEvent(2, String("BEACON SPAM: ") + nb + " fake APs / 10s", logp);
           }
         }
         if (pw && millis() > pwnCool) { pwnCool = millis() + 60000; if (threat < 1) threat = 1; gEvent(1, "Pwnagotchi nearby", logp); }
         if (tw >= 0) {
           threat = 2;
+          tellPhone(2, sharkphone::FAKE, String("Open copy of ") + twin.name);
           gEvent(2, String("EVIL TWIN \"") + twin.name + "\" open copy", logp);
         }
       }
@@ -2574,6 +2602,7 @@ void SharkLab::sharkGuard() {
             tk[i].last = millis(); tk[i].rssi = r.rssi; tk[i].hits++;
             if (!tk[i].best && tk[i].last - tk[i].first >= 10UL * 60UL * 1000UL) {
               tk[i].best = 1; if (threat < 2) threat = 2;     // best = "follow alert sent"
+              tellPhone(2, sharkphone::TRACKER, String("Near you for 10 min: ") + TK_NAME[k]);
               gEvent(2, String("TRACKER FOLLOWING: ") + TK_NAME[k], logp);
             }
           }
@@ -2583,6 +2612,7 @@ void SharkLab::sharkGuard() {
           for (int s = 0; s < SP_N; s++) {
             if (spamN[s] > 8 && millis() > spamCool) {
               spamCool = millis() + 15000; threat = 2;
+              tellPhone(2, sharkphone::SPAM, "Someone sends fake Bluetooth popups");
               gEvent(2, String("BLE SPAM: ") + SP_NAME[s] + " x" + spamN[s], logp);
             }
             spamN[s] = 0;
@@ -2593,6 +2623,157 @@ void SharkLab::sharkGuard() {
     }
     delay(10);
   }
+}
+
+// ============================================================================
+// Safety Check: one button, 30 seconds, a green or a red answer. Only listens.
+// ============================================================================
+void SharkLab::safetyCheck(bool now) {
+#if defined(HAS_BT)
+  using sharkphone::Check;
+  TFT_eSPI& tft = T();
+  Check& ck = shark_link_obj.check;
+  const uint32_t ROUND_MS = 30000, LEARN_MS = 18000;
+  static const char* const WHAT[6] = {"Wi-Fi attacks", "Fake networks", "Fake popups", "Trackers", "Cameras", "Skimmer radios"};
+
+  auto big = [&](const char* t, const char* sub, uint16_t col) {
+    tft.fillRect(8, 52, tft.width() - 16, 56, col);
+    tft.setTextDatum(MC_DATUM); tft.setTextColor(TFT_BLACK, col);
+    tft.drawString(t, tft.width() / 2, 72, 4);
+    tft.drawString(sub, tft.width() / 2, 96, 2);
+    tft.setTextDatum(TL_DATUM);
+  };
+  auto result = [&]() {
+    frame("SAFETY CHECK", false);
+    const uint8_t w = ck.worst(); const int n = ck.found();
+    if (!n && !ck.complete()) big("NOT COMPLETE", "Some things were not checked", WD_AMBER);
+    else if (!n) big("ALL CLEAR", "Nothing found around you", WD_CYAN);
+    else big(w == 2 ? "WARNING" : "LOOK AT THIS", (String(n) + (n == 1 ? " thing found" : " things found")).c_str(), w == 2 ? WD_RED : WD_AMBER);
+    for (int i = 0; i < 6; i++) {
+      const sharkphone::Finding& f = ck.f[i];
+      const uint16_t col = f.level == 2 ? WD_RED : f.level == 1 ? WD_AMBER : f.level == 9 ? WD_GREY : WD_CYAN;
+      const int16_t y = 118 + i * 27;
+      tft.fillRect(8, y + 2, 4, 22, col);
+      tft.setTextColor(col, TFT_BLACK); tft.drawString(WHAT[i], 20, y, 2);
+      tft.setTextColor(WD_GREY, TFT_BLACK); clip(f.text, 20, y + 16, 210, 1);
+    }
+  };
+  // One round. False: stopped with BACK or STOP.
+  auto round = [&](bool& leave) -> bool {
+    sharkphone::Heard h;
+    gw = (GWifi*)calloc(1, sizeof(GWifi));
+    if (!gw) return false;
+    gw->twin = -1;
+    ck.state = Check::RUNNING; ck.left = ROUND_MS / 1000; ck.round++;
+    frame("SAFETY CHECK", true);
+    msg("CHECKING", "Wi-Fi and Bluetooth around you", "This only listens", WD_CYAN);
+    const bool lan = onLan();
+    if (!lan) { esp_wifi_set_promiscuous(false); WiFi.mode(WIFI_STA); }
+    h.ble = bleListenStart();
+    uint8_t seen[24][6]; int nseen = 0;               // trackers and skimmer radios already counted
+    uint32_t spam[SP_N][16]; uint8_t nspam[SP_N] = {0};
+    const uint8_t CH[] = {1, 6, 11, 36, 2, 7, 12, 40, 3, 8, 13, 44, 4, 9, 48, 5, 10, 149, 153, 157, 161, 165};
+    const uint32_t t0 = millis();
+    uint32_t hop = 0, sec = t0, win = t0; uint8_t hi = 0; int shown = -1;
+    bool looking = WiFi.scanNetworks(true, true) != WIFI_SCAN_FAILED, sniffing = false, learned = false, stopped = false;
+    while (millis() - t0 < ROUND_MS) {
+      const int c = control();
+      if (c == 0 || c == 2) { leave = c == 0; stopped = true; break; }
+      if (looking) {                                  // first a look at the names, for cameras
+        const int n = WiFi.scanComplete();
+        if (n != WIFI_SCAN_RUNNING || millis() - t0 > 14000) {
+          for (int i = 0; i < n; i++) {
+            const wifi_ap_record_t* r = (const wifi_ap_record_t*)WiFi.getScanInfoByIndex(i);
+            if (r && (camOui(r->bssid) || camSsid((const char*)r->ssid))) h.cameras++;
+          }
+          if (n >= 0) h.wifi = true;
+          WiFi.scanDelete(); looking = false;
+        }
+      } else if (!sniffing) {                         // then listen to everything
+        wifi_promiscuous_filter_t flt = {.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT};
+        esp_wifi_set_promiscuous_filter(&flt);
+        esp_wifi_set_promiscuous_rx_cb(&guardSniff);
+        sniffing = esp_wifi_set_promiscuous(true) == ESP_OK;
+        if (!sniffing) { h.wifi = false; sniffing = true; }
+      } else if (!lan && millis() - hop > 250) {
+        hop = millis(); hi = (hi + 1) % sizeof(CH);
+        esp_wifi_set_channel(CH[hi], WIFI_SECOND_CHAN_NONE);
+      }
+      if (millis() - sec >= 1000) {
+        sec = millis();
+        portENTER_CRITICAL(&gw_mux);
+        const uint32_t de = gw->deauth; gw->deauth = 0;
+        if (!learned && millis() - t0 > LEARN_MS) { learned = true; gw->newBssid = 0; }
+        portEXIT_CRITICAL(&gw_mux);
+        h.kicks += de; if (de > h.kicks_peak) h.kicks_peak = de;
+      }
+      AdvRec r;
+      while (h.ble && advPop(r)) {
+        const int s = spamKind(r);
+        if (s >= 0) {
+          const uint32_t a = fnv(r.addr, 6); bool dup = false;
+          for (int i = 0; i < nspam[s]; i++) if (spam[s][i] == a) dup = true;
+          if (!dup && nspam[s] < 16) spam[s][nspam[s]++] = a;
+        }
+        const int k = r.rssi >= -72 ? trackerKind(r) : -1;
+        uint8_t n = 0; const uint8_t* p = adFind(r, 0x09, n); bool module = false;
+        for (const char* m : {"HC-03", "HC-05", "HC-06", "HC-08", "HMSoft", "BT05", "JDY-"}) if (p && n >= strlen(m) && !memcmp(p, m, strlen(m))) module = true;
+        if (k < 0 && !module) continue;
+        bool dup = false;
+        for (int i = 0; i < nseen; i++) if (!memcmp(seen[i], r.addr, 6)) dup = true;
+        if (dup || nseen >= 24) continue;
+        memcpy(seen[nseen++], r.addr, 6);
+        if (module) h.skimmers++;
+        else { h.trackers++; strlcpy(h.tracker, TK_NAME[k], sizeof(h.tracker)); }
+      }
+      if (millis() - win >= 5000) {
+        win = millis();
+        for (int s = 0; s < SP_N; s++) { if (nspam[s] > h.spam_peak) h.spam_peak = nspam[s]; nspam[s] = 0; }
+      }
+      const int left = (ROUND_MS - min((uint32_t)(millis() - t0), ROUND_MS) + 999) / 1000;
+      if (left != shown) {
+        shown = left; ck.left = left;
+        tft.drawRect(20, 214, 200, 16, WD_CYAN);
+        tft.fillRect(22, 216, 196 * (30 - left) / 30, 12, WD_CYAN);
+        tft.setTextDatum(MC_DATUM); tft.setTextColor(WD_CYAN, TFT_BLACK);
+        tft.drawString(String("  ") + left + " s  ", tft.width() / 2, 248, 2);
+        tft.setTextDatum(TL_DATUM);
+      }
+      delay(5);
+    }
+    if (looking) { esp_wifi_scan_stop(); WiFi.scanDelete(); }
+    esp_wifi_set_promiscuous(false); esp_wifi_set_promiscuous_rx_cb(nullptr);
+    if (h.ble) bleListenStop();
+    for (int i = 0; i < gw->ns; i++) if (gw->ss[i].alerted) { h.twins++; strlcpy(h.twin, gw->ss[i].name, sizeof(h.twin)); }
+    h.late_names = learned ? gw->newBssid : 0;
+    free(gw); gw = nullptr;
+    ck.left = 0;
+    if (stopped) { ck.state = Check::NONE; return false; }
+    ck.judge(h); ck.state = Check::DONE;
+    Serial.printf("[CHECK] wifi=%d ble=%d kicks=%lu/%lu late=%lu twins=%d spam=%d trackers=%d cameras=%d skimmers=%d\n", h.wifi, h.ble,
+                  (unsigned long)h.kicks, (unsigned long)h.kicks_peak, (unsigned long)h.late_names, h.twins, h.spam_peak, h.trackers, h.cameras, h.skimmers);
+    return true;
+  };
+
+  auto idleScreen = [&]() {
+    frame("SAFETY CHECK", false);
+    msg("READY", "30 seconds, only listens", "Press START", WD_CYAN);
+  };
+  shark_link_obj.checkAgain();
+  shark_link_obj.check_open = true;
+  if (!now) idleScreen();
+  while (true) {
+    const int c = now ? 1 : control();
+    now = false;
+    if (c == 0) break;
+    if (c == 1 || shark_link_obj.checkAgain()) {
+      bool leave = false;
+      if (round(leave)) result(); else if (leave) break; else idleScreen();
+    }
+    delay(15);
+  }
+  shark_link_obj.check_open = false;
+#endif
 }
 
 // ============================================================================

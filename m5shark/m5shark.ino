@@ -223,6 +223,16 @@ uint32_t currentTime  = 0;
   SDInterface sd_obj = SDInterface(&sharedSPI, SD_CS);
 #endif
 
+#ifdef MARAUDER_V8
+  SET_LOOP_TASK_STACK_SIZE(12 * 1024);   // tools answer the phone app from inside their own loops
+#endif
+
+#if defined(MARAUDER_V8) && defined(HAS_GPS)
+  // Looking for the GPS takes about 5 seconds of waiting, so it runs behind the start-up animation.
+  static volatile bool gps_checked = false;
+  static void checkGps(void*) { gps_obj.begin(); gps_checked = true; vTaskDelete(nullptr); }
+#endif
+
 void setup()
 {
   randomSeed(esp_random());
@@ -330,6 +340,9 @@ void setup()
       // restored first so the boot art matches the rest of the interface.
       backlightOn();
       sharkThemeBegin();
+      #ifdef HAS_GPS
+        const bool gps_behind = xTaskCreate(checkGps, "gps", 6144, nullptr, 2, nullptr) == pdPASS;
+      #endif
       playSharkBoot(display_obj.tft, display_obj.version_number);
     #elif !defined(MARAUDER_CARDPUTER) && !defined(MARAUDER_CARDPUTER_ADV)
       display_obj.tft.drawCentreString("ESP32 Marauder", TFT_WIDTH/2, TFT_HEIGHT * 0.33, 1);
@@ -424,7 +437,10 @@ void setup()
     led_obj.RunSetup();
   #endif
 
-  #ifdef HAS_GPS
+  #if defined(MARAUDER_V8) && defined(HAS_GPS)
+    if (gps_behind) while (!gps_checked) delay(5);           // the menu depends on the answer
+    else gps_obj.begin();
+  #elif defined(HAS_GPS)
     gps_obj.begin();
   #endif
 
@@ -458,7 +474,7 @@ void setup()
   // Setup() survived end to end: count this as a clean boot for the BT
   // crash guard (five clean boots release a locked BLE).
   wifi_scan_obj.bleBootOk();
-  Serial.println(F("[BOOT] ready"));
+  Serial.printf("[BOOT] ready after %lu ms\n", (unsigned long)millis());
 }
 
 

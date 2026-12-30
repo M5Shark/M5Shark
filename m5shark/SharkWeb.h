@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include "configs.h"
+#include "SharkLinkCore.h"
 
 #if defined(HAS_SCREEN) && defined(MARAUDER_V8)
 
@@ -27,6 +28,8 @@ struct SharkWebTool {
 // WiFiScan modes. Kept well above any real scan-mode id.
 #define SHARK_WEB_APP_WIFI_RADAR 900
 #define SHARK_WEB_APP_GPS_RADAR  901
+#define SHARK_WEB_APP_SAFETY     915
+#define SHARK_WEB_APP_GUARD      916
 // Prank launchers (blocking on-device prank screens started from the web app).
 #define SHARK_WEB_APP_MONKEY        902
 #define SHARK_WEB_APP_FUNNY_HOTSPOT 903
@@ -90,14 +93,23 @@ class SharkWeb {
     // alert can restore the screen after its full-screen take-over.
     void drawCard();
 
+    // The same panel functions for the Bluetooth phone link, on the main task
+    // and without the AP. `after` is what to do once the answer has gone out.
+    struct After { enum Kind : uint8_t { Nothing, Menu, Tool, Wifi, Restart } kind = Nothing; int n = 0; String ssid, password; };
+    // in_tool: a tool with its own screen loop is running; can_back: it takes Back from here.
+    uint16_t serve(const sharklink::Request& r, String& out, After& after, bool in_tool = false, bool can_back = true);
+    void runAfter(After& a);
+
   private:
+    void collectScan();
+    bool scan_own_radio = false;   // the link switched Wi-Fi on just to look
     void startAP();
     void registerRoutes();
     void drawQr(int16_t x, int16_t y, int16_t scale);
 
     String statusJson();
     String themeListJson();
-    String toolListJson();
+    String toolListJson(bool pranks = true);
     String cardJson();
     String wifiScanJson();
     void refreshScanCache();

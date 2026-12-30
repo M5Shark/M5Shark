@@ -97,6 +97,9 @@
   extern const SharkThemeDef* shark_theme;
   extern uint8_t shark_theme_index;
 
+  // Watch Dogs and Matrix show nothing but green (see tools/tft_espi_c5/green_filter.h).
+  inline bool sharkThemeIsGreen() { return shark_theme_index <= 1; }
+
   void sharkThemeBegin();            // restore the stored theme (call early)
   void sharkThemeSet(uint8_t index); // apply and persist
 

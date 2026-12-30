@@ -1,4 +1,6 @@
 #include "CommandLine.h"
+#include "SharkSense.h"
+#include "SharkPolice.h"
 #include <esp_system.h>
 #include "SharkTheme.h"
 #include "SharkGames.h"
@@ -356,6 +358,11 @@ void CommandLine::runCommand(String input) {
     Serial.println(HELP_SAVE_CMD);
     Serial.println(HELP_LOAD_CMD);
     Serial.println(HELP_JOIN_CMD);
+    #if defined(HAS_SCREEN) && defined(MARAUDER_V8)
+      Serial.println(F("ruview"));
+      Serial.println(F("sense <0-4>  (body, breathing, waves, heatmap, subcarriers)"));
+      Serial.println(F("police"));
+    #endif
     Serial.println(HELP_MAC_CMD_A);
     Serial.println(HELP_MAC_CMD_B);
     Serial.println(HELP_MAC_CMD_C);
@@ -1600,6 +1607,20 @@ void CommandLine::runCommand(String input) {
       wifi_scan_obj.RunInfo();
     }
   }
+  #if defined(HAS_SCREEN) && defined(MARAUDER_V8)
+  // RuView and Wi-Fi Sensing over serial (join a network first).
+  else if (cmd_args.get(0) == "ruview") {
+    this->startScanFromCLI(SHARK_RUVIEW_CSI, TFT_GREEN, "RuView CSI");
+  }
+  else if (cmd_args.get(0) == "sense") {
+    shark_sense_obj.run(cmd_args.size() > 1 ? cmd_args.get(1).toInt() : 0);
+    menu_function_obj.changeMenu(menu_function_obj.current_menu, true);
+  }
+  else if (cmd_args.get(0) == "police") {
+    shark_police_obj.run();
+    menu_function_obj.changeMenu(menu_function_obj.current_menu, true);
+  }
+  #endif
   else if (cmd_args.get(0) == JOIN_CMD) {
     int ap_sw = this->argSearch(&cmd_args, "-a");
     int pw_sw = this->argSearch(&cmd_args, "-p");

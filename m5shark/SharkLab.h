@@ -55,7 +55,8 @@ class SharkLab {
     void camFinder();
     void dnsCheck();
     void newDeviceAlert();
-    void sharkGuard();
+    void sharkGuard(bool now = false);
+    void safetyCheck(bool now = false);   // now: start at once (the phone asked)
     void webAppFinder();
     void apiExposure();
     void headerAudit();

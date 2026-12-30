@@ -624,6 +624,14 @@ void BadUsb::executePayload() {
   // events are queued — see WiFiScan::bleSoftStop).
   wifi_scan_obj.bleSoftStop();
   wifi_scan_obj.ble_initialized = false;
+  // Let go of the host and take the keyboard away again, so a phone using the
+  // app never sees one.
+  for (uint16_t h : server->getPeerDevices()) server->disconnect(h);
+  delay(200);
+  server->removeService(hid->getHidService(), true);
+  server->removeService(hid->getDeviceInfoService(), true);
+  server->removeService(hid->getBatteryService(), true);
+  delete hid;
   hid = nullptr;
   input = nullptr;
 }

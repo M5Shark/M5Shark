@@ -181,7 +181,7 @@ namespace {
       const bool bleWasInitialized = NimBLEDevice::isInitialized();
       // The crash guard may refuse BLE here (init previously crashed); the
       // radar then just reports zero BLE nodes instead of rebooting.
-      if (!bleWasInitialized) wifi_scan_obj.ensureBLE("");
+      if (!bleWasInitialized) wifi_scan_obj.ensureBLE("", true);
       if (NimBLEDevice::isInitialized()) {
         menu_function_obj.setSharkHudActivity(SHARK_HUD_BLE_ACTIVITY, true);
         NimBLEScan* scan = NimBLEDevice::getScan();

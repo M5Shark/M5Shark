@@ -16,6 +16,8 @@
 class SharkSense {
   public:
     void run(uint8_t view);   // sense::View; blocking, returns on BACK
+    bool trafficStart();      // ping the router steadily (also used by RuView)
+    void trafficStop();
 };
 
 extern SharkSense shark_sense_obj;

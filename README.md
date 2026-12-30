@@ -1,10 +1,10 @@
 ![M5SHARK](m5shark-r150-readme-banner.gif)
 
-# M5SHARK R158
+# M5SHARK R159
 
 [![Buy M5SHARK](https://img.shields.io/badge/Buy-M5SHARK-blue?style=for-the-badge&logo=shopify)](https://m5shark.com/products/m5shark-marauder-v8)
 
-![Version](https://img.shields.io/badge/version-R158-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![Radios](https://img.shields.io/badge/radios-WiFi%205GHz%20%7C%20BLE%20%7C%20802.15.4-teal) ![MCP](https://img.shields.io/badge/AI--Control-61%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
+![Version](https://img.shields.io/badge/version-R159-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![Radios](https://img.shields.io/badge/radios-WiFi%205GHz%20%7C%20BLE%20%7C%20802.15.4-teal) ![MCP](https://img.shields.io/badge/AI--Control-61%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
 
 M5SHARK is a hand-held wireless security tool built on the ESP32-C5. It runs the SHARK firmware: a touch-screen terminal UI with four themes, more than 100 tools for Wi-Fi, Bluetooth, Zigbee/Thread, GPS, local networks and apps, and full control from an AI assistant over USB.
 
@@ -12,20 +12,23 @@ M5SHARK is a hand-held wireless security tool built on the ESP32-C5. It runs the
 
 ![Overview](assets/01-overview.png)
 
-## What's new in R158
+## What's new in R159
 
-- **New main-menu section: App Hacking.** Seven tools for testing the web apps, APIs and services on a network you own or are allowed to test. They only read, and never change anything on the target.
-- **LAN Camera Finder.** Finds IP cameras and video recorders on your Wi-Fi and shows any whose video stream plays without a password.
-- **Router/UPnP Audit.** Lists every port forward that apps opened on your router by themselves.
-- **688 KB of flash freed.** The shark and spider pet sprites now use the same packed 2-bit format as the Matrix pets. They look exactly the same, and the firmware went from 3.60 MB to 2.92 MB, leaving room for future tools.
-- **Builds on a Mac.** `build-shark-v8-mac.sh` now patches TFT_eSPI for the ESP32-C5 by itself, so Mac builds no longer boot to a blank or white screen.
+- **Wardriving fixed.** A second drive at the same place counted 0 networks and 0 Bluetooth devices, because the list of the last drive was never cleared ([#4](https://github.com/M5Shark/M5Shark/issues/4)). Big tables also moved to the extra memory, so Wi-Fi and Bluetooth have more room to run together.
+- **New menu.** All tools are sorted into eight groups on one page: WiFi, Bluetooth, Network, Protect, Detectors, GPS, Fun and Device. 15 double entries are gone. Every tool has its own icon.
+- **Safety Check.** One button, 30 seconds, one answer: Wi-Fi attacks, fake networks, fake popups, trackers, cameras and skimmer radios. It only listens.
+- **WiFi Sensing.** Notices movement and breathing from Wi-Fi signal changes. Still in development.
+- **Police Detector.** Lists body cameras, plate cameras and similar gear that sends over Wi-Fi or Bluetooth, and speed cameras from a list on the SD card. It cannot hear radar or laser guns. Such warnings are not allowed in every country, so check your local law first.
+- **New start.** A skull made of digits, then the M5 SHARK logo. The menu is there after about 7 seconds. A touch skips the skull.
+- **New shark pet**, the same one in all four themes.
+- **Ready for the M5Shark iPhone app** over Bluetooth, with a 6-digit code the first time (Device → Phone App). The app is not in the App Store yet. Attacks can only be started on the device itself.
 
 ## Contents
 
 - [Hardware](#hardware)
 - [Main menu](#main-menu)
 - [WiFi Sensing (in development)](#wifi-sensing-in-development)
-- [App Hacking (R158)](#app-hacking-r158)
+- [App Hacking](#app-hacking)
 - [Shark Lab](#shark-lab)
 - [Cyber Defense](#cyber-defense)
 - [Wi-Fi](#wi-fi)
@@ -69,30 +72,26 @@ M5SHARK is a hand-held wireless security tool built on the ESP32-C5. It runs the
 
 ## Main menu
 
-The home screen is a 2-column grid of tiles with PREV / NEXT paging.
+The home screen is one page with eight groups.
 
 | Tile | What's inside |
 |---|---|
-| **Cyber Defense** | Detectors and monitors: deauth, evil twin, Pineapple, trackers, skimmers, spectrum, handshakes, session report |
-| **WiFi Sensing** | Notices movement and breathing from Wi-Fi signal changes: WiFi Body, Breathing and three live signal views (in development) |
-| **Shark Lab** | Shark Guard all-in-one monitor plus 12 recon and defense tools (Zigbee, LAN, DNS, BLE GATT…) |
-| **App Hacking** | 7 tools for web apps, APIs, exposed services, TLS, cameras and the router (new in R158) |
-| **WiFi** | Scanners, sniffers, attacks, wardrive, Join WiFi, SSID generator |
-| **Bluetooth** | Sniffers, BLE spam and spoofing, Fox Hunt |
-| **GPS** | GPS data, GPX tracker, navigation radar |
-| **Device** | Settings, themes, brightness, Web Control, SD update, info |
-| **BadUSB Tools** | Keyboard over BLE with a Ducky script engine |
-| **Card Control** | Chameleon Ultra remote (read, emulate, slots) |
-| **Operator Profile** | Your shark pet, XP, level and rank |
-| **Prank** | Harmless Wi-Fi and BLE pranks |
-| **Games** | Built-in games |
-| **Reboot** | Restart the device |
+| **WiFi** | Find Networks (Scan AP, Fox Hunt, Wardrive Log…), Traffic, WiFi Radar, WiFi Sensing, Connect (Join WiFi…), Targets, Attacks |
+| **Bluetooth** | Sniffer, BLE Radar, Fox Hunt, BLE Spectrum, GATT Explorer, BadUSB Tools, Bluetooth Attacks, Chameleon Ultra, Zigbee/Thread Sniff |
+| **Network** | Tools for the Wi-Fi you joined: LAN Discovery, scans, Exposed Services, Router/UPnP Audit, Rogue DHCP Check, Web App Finder, API Exposure Scan, Security Headers, TLS Inspector |
+| **Protect** | Warns when something attacks you: Safety Check, SHARK GUARD, Deauth Guard, Evil Twin Watch, New Device Alert, WiFi Audit, ARP Guard, DNS/MITM Check… |
+| **Detectors** | Finds devices around you: Police Detector, Drone RID, plate cameras, hidden and LAN cameras, card skimmers, trackers |
+| **GPS** | GPS data, tracker, navigation radar, compass, speedometer |
+| **Fun** | Games, Wi-Fi and Bluetooth pranks |
+| **Device** | Phone App, Web Control, Operator Profile, Files (Card Control, Update Firmware…), Brightness, Theme, Settings, Safety, Device Info, Reboot |
+
+**Coming from R158?** The old groups Cyber Defense, Shark Lab and App Hacking are gone from the menu. Their tools are now in Protect, Detectors, Network, WiFi and Bluetooth.
 
 ![divider](assets/10-ascii-divider.gif)
 
 ## WiFi Sensing (in development)
 
-Main menu → **WiFi Sensing**. Uses Wi-Fi CSI (channel state information) to notice people without a camera. A body in the room changes how the router's signal arrives, and the ESP32-C5 measures that on 52 subcarriers, about 20 times a second. If you are not on Wi-Fi yet, a network picker opens first.
+Main menu → WiFi → **WiFi Sensing**. Uses Wi-Fi CSI (channel state information) to notice people without a camera. A body in the room changes how the router's signal arrives, and the ESP32-C5 measures that on 52 subcarriers, about 20 times a second. If you are not on Wi-Fi yet, a network picker opens first.
 
 ![WiFi Sensing views, drawn from simulated signals](assets/wifi-sensing-views.png)
 
@@ -127,9 +126,9 @@ The signal maths can be tested on a computer with [`tools/wifi_sense_test/run.sh
 
 ![divider](assets/10-ascii-divider.gif)
 
-## App Hacking (R158)
+## App Hacking
 
-Main menu → **App Hacking**. Join a Wi-Fi network first (WiFi → General → Join WiFi).
+Main menu → **Network** (LAN Camera Finder is in **Detectors**). Join a Wi-Fi network first (WiFi → Connect → Join WiFi).
 
 These tools are for **networks, apps and devices you own or are allowed to test**. Every tool only reads: requests are plain GETs and harmless protocol checks, no logins are tried and nothing is changed. Every tool saves its results to the SD card under `/lab/`. A long scan can be stopped with BACK.
 
@@ -149,7 +148,7 @@ These tools are for **networks, apps and devices you own or are allowed to test*
 
 ## Shark Lab
 
-Main menu → **Shark Lab**. Recon and defense tools for the ESP32-C5. Each one is a full screen with BACK / START / STOP keys and saves to `/lab/`.
+Recon and defense tools for the ESP32-C5, in the menu under **Protect**, **Detectors**, **Network** and **Bluetooth**. Each one is a full screen with BACK / START / STOP keys and saves to `/lab/`.
 
 | Tool | What it does |
 |---|---|
@@ -171,13 +170,13 @@ Main menu → **Shark Lab**. Recon and defense tools for the ESP32-C5. Each one 
 
 ## Cyber Defense
 
-Main menu → **Cyber Defense**. Passive monitors that watch the air around you:
+Passive monitors that watch the air around you, in the menu under **Protect**, **Detectors** and **WiFi**:
 
 - **RuView CSI**: Wi-Fi channel-state view of a chosen network
 - **Drone RID Detector**: Remote ID broadcasts from drones
 - **Deauth Guard** / **Deauth Alarm**: detect deauthentication attacks
 - **Pineapple Watch** / **MultiSSID Watch** / **Evil Twin Scan**: rogue access point detection
-- **Tracker Monitor** / **Tracker Detect**: Bluetooth trackers near you
+- **WiFi Followers** (was Tracker Monitor) / **Tracker Detect**: devices and trackers that stay near you
 - **Card Skimmer**: Bluetooth card-skimmer signatures
 - **AP + Client Map**: which devices talk to which access point
 - **WiFi Spectrum** / **BLE Spectrum** / **Packet Rate** / **Channel Summary**: live activity graphs
@@ -251,14 +250,12 @@ Full Bluetooth link to a Chameleon Ultra, with auto-connect and auto-reconnect o
 
 - **Four themes:**
   - **Matrix** (green phosphor, default)
-  - **Watch Dogs** (bone white and cyan)
+  - **Watch Dogs** (hacker green on black)
   - **Cyber 2077** (yellow neon)
   - **Spider** (red and blue)
 
   The theme is saved across reboots, and the splash art matches it.
-- **Operator Profile:** an animated shark pet with 12 moods (idle, swim, curious, happy, sleep, scan, alert, hungry, sad, grumpy, affection, level up). It is drawn differently in each theme, and you earn XP, levels and ranks as you use the tools.
-
-![Pet](assets/profile/firmware/profile-avatar-animation-preview.gif) ![Matrix pet](assets/profile/firmware/profile-matrix-avatar-animation-preview.gif) ![Spider pet](assets/profile/firmware/profile-spider-avatar-animation-preview.gif) ![Cyber 2077 pet](assets/profile/firmware/profile-cyber2077-avatar-animation-preview.gif)
+- **Operator Profile:** an animated shark pet with 12 moods (idle, swim, curious, happy, sleep, scan, alert, hungry, sad, grumpy, affection, level up). It is the same shark in every theme, with a different background, and you earn XP, levels and ranks as you use the tools.
 
 ![divider](assets/10-ascii-divider.gif)
 
@@ -320,7 +317,7 @@ esptool --chip esp32c5 --port /dev/cu.usbserial-XXXX --baud 460800 write-flash -
 
 ### SD card update (no computer, R138 and later)
 
-Copy `update.bin` to the root of the SD card, then go to Card Control → Update Firmware and pick the file. A progress bar shows the write.
+Copy `update.bin` to the root of the SD card, then go to Device → Files → Update Firmware and pick the file (R158 and older: Card Control → Update Firmware). A progress bar shows the write.
 
 > **Coming from R137 or older?** R138 changed the partition table. Do one full USB flash first; SD updates work after that.
 
@@ -450,8 +447,11 @@ m5shark/
 ├── m5shark.ino            setup / loop, boot trace, splash
 ├── configs.h              pin map, display geometry, feature flags, version
 ├── MenuFunctions.cpp/.h   menu system, tile grid, dashboards, touch
-├── SharkLab.cpp/.h        Shark Lab + App Hacking tools (R156-R158)
+├── SharkLab.cpp/.h        Safety Check, Shark Lab and App Hacking tools
 ├── SharkSense.cpp/.h      WiFi Sensing (SharkSenseCore.h = maths, SharkSenseView.h = screens)
+├── SharkMenuMap.h         where every tool is in the menu
+├── SharkLink.cpp/.h       Bluetooth link for the iPhone app
+├── SharkPolice.cpp/.h     Police Detector
 ├── WiFiScan.cpp/.h        Wi-Fi scanning, sniffers, attacks, wardrive
 ├── SharkTheme.cpp/.h      4-theme engine (saved in NVS)
 ├── SharkProfileSprites.h  shark pet and profile sprites (packed 2-bit)
@@ -481,7 +481,7 @@ hardware/                  3D-printable case
 |---|---|---|
 | Blank or white screen after a self-built flash | TFT_eSPI not patched for the C5 | Build with `build-shark-v8-mac.sh`, or run `tools/tft_espi_c5/patch_tft_espi_c5.py` on your TFT_eSPI |
 | Hangs at `[BOOT] 02 display init` | Partly patched TFT_eSPI | Run the patch script again and rebuild |
-| App Hacking / LAN tools say NOT ON WIFI | Not joined to a network | WiFi → General → Join WiFi |
+| App Hacking / LAN tools say NOT ON WIFI | Not joined to a network | WiFi → Connect → Join WiFi |
 | A web tool says NO ANSWER | No web app on the target | Pick a target in Web App Finder |
 | TLS Inspector shows no expiry verdict | Device clock not set | Join Wi-Fi with internet (NTP) or get a GPS fix |
 | BLUETOOTH LOCKED notice | BLE init crashed once and the guard engaged | Recovers by itself after 5 clean boots |
@@ -497,6 +497,7 @@ hardware/                  3D-printable case
 
 ![Version History](assets/version-history.png)
 
+- **R159**: Wardriving fixed (second drive counted 0). Menu in eight groups, an icon for every tool, Safety Check, WiFi Sensing, Police Detector, new start, new shark pet, Bluetooth link for the iPhone app.
 - **R158**: App Hacking menu (Web App Finder, API Exposure Scan, Security Headers, Exposed Services, TLS Inspector, LAN Camera Finder, Router/UPnP Audit). Pet sprites packed to 2-bit (688 KB freed). Mac build auto-patches TFT_eSPI for the C5.
 - **R157**: Shark Guard all-in-one monitor; Evil Twin Watch, Hidden Cam Finder, DNS/MITM Check, New Device Alert, Tracker Watch, BLE Spam Detect.
 - **R156**: Shark Lab: Zigbee/Thread sniffer, LAN Discovery, WiFi Audit, Rogue DHCP, ARP Guard, BLE GATT Explorer.

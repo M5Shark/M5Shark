@@ -22,12 +22,12 @@ namespace {
   #define th() (*shark_theme)
 
   bool tap(uint16_t* x, uint16_t* y) {
-    return tft.getTouch(x, y, 350);
+    return display_obj.updateTouch(x, y, 350);
   }
 
   void waitRelease() {
     uint16_t x, y;
-    while (tft.getTouch(&x, &y, 350)) delay(10);
+    while (display_obj.updateTouch(&x, &y, 350)) delay(10);
   }
 
   void frame(const char* title) {
@@ -275,7 +275,7 @@ void SharkGames::reaction() {
     delay(random(1000, 4000));
 
     // Check if user tapped (BACK exits cleanly, anything else = too early)
-    if (tft.getTouch(&tx, &ty, 350)) {
+    if (display_obj.updateTouch(&tx, &ty, 350)) {
       waitRelease();
       if (backHit(ty)) return;
       tft.setTextDatum(MC_DATUM);

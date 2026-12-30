@@ -7,9 +7,11 @@
 #include <esp_heap_caps.h>
 #include "ping/ping_sock.h"
 #include "SharkTheme.h"
+#include "SharkBands.h"
 #include "Display.h"
 #include "MenuFunctions.h"
 #include "WiFiScan.h"
+#include "SharkLink.h"
 #include "SharkSenseView.h"
 #ifdef HAS_BT
   #include <NimBLEDevice.h>
@@ -77,29 +79,6 @@ namespace {
     delay(30);
   }
 
-  // Steady replies from the router give a steady stream of measurements.
-  esp_ping_handle_t pingStart() {
-    esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
-    ip_addr_set_ip4_u32(&cfg.target_addr, (uint32_t)WiFi.gatewayIP());
-    cfg.count = ESP_PING_COUNT_INFINITE;
-    cfg.interval_ms = PING_MS;
-    cfg.timeout_ms = 200;
-    cfg.data_size = 1;
-    cfg.task_stack_size = 3072;
-    esp_ping_callbacks_t cbs = {};
-    esp_ping_handle_t h = nullptr;
-    if (esp_ping_new_session(&cfg, &cbs, &h) != ESP_OK) return nullptr;
-    esp_ping_start(h);
-    return h;
-  }
-
-  void pingStop(esp_ping_handle_t& h) {
-    if (!h) return;
-    esp_ping_stop(h);
-    esp_ping_delete_session(h);
-    h = nullptr;
-  }
-
   const char* const TITLE[V_COUNT] = {"WI-FI BODY", "BREATHING", "CSI WAVES", "CSI HEATMAP", "SUBCARRIERS"};
 
   void key(int16_t cx, const char* label, bool fill) {
@@ -148,28 +127,17 @@ namespace {
   }
 }
 
-void SharkSense::run(uint8_t view) {
-  if (view >= V_COUNT) view = V_BODY;
-  if (WiFi.status() != WL_CONNECTED || !WiFi.BSSID()) { fail(view, "NOT ON WI-FI", "join a network first"); return; }
-
-  sh = (Shared*)heap_caps_calloc(1, sizeof(Shared), MALLOC_CAP_SPIRAM);
-  if (!sh) sh = (Shared*)calloc(1, sizeof(Shared));
-  TFT_eSprite spr = TFT_eSprite(&display_obj.tft);
-  spr.setColorDepth(16);
-  if (!sh || !spr.createSprite(VW, VH)) {
-    free(sh); sh = nullptr;
-    fail(view, "NOT ENOUGH MEMORY", "restart and try again");
-    return;
-  }
-  Engine& eng = sh->engine;
-  eng.reset();
-  memcpy(sh->bssid, WiFi.BSSID(), 6);
-
-  // Bluetooth shares the 2.4 GHz radio. Wi-Fi power saving delays the replies,
-  // but it may only be switched off while the Bluetooth stack is not loaded
-  // (the driver aborts otherwise).
+// Steady replies from the router give a steady stream of measurements.
+// Wi-Fi power saving delays those replies, but it may only be switched off
+// while the Bluetooth stack is not loaded (the driver aborts otherwise).
+namespace {
+  esp_ping_handle_t ping_session = nullptr;
   wifi_ps_type_t old_ps = WIFI_PS_MIN_MODEM;
   bool ps_changed = false;
+}
+
+bool SharkSense::trafficStart() {
+  trafficStop();
   bool bt_loaded = false;
   #ifdef HAS_BT
     bt_loaded = NimBLEDevice::isInitialized();
@@ -178,31 +146,70 @@ void SharkSense::run(uint8_t view) {
   if (!bt_loaded && esp_wifi_get_ps(&old_ps) == ESP_OK)
     ps_changed = esp_wifi_set_ps(WIFI_PS_NONE) == ESP_OK;
 
-  esp_ping_handle_t ping = nullptr;
+  esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
+  ip_addr_set_ip4_u32(&cfg.target_addr, (uint32_t)WiFi.gatewayIP());
+  cfg.count = ESP_PING_COUNT_INFINITE;
+  cfg.interval_ms = PING_MS;
+  cfg.timeout_ms = 200;
+  cfg.data_size = 1;
+  cfg.task_stack_size = 3072;
+  esp_ping_callbacks_t cbs = {};
+  if (esp_ping_new_session(&cfg, &cbs, &ping_session) != ESP_OK) {
+    ping_session = nullptr;
+    trafficStop();
+    return false;
+  }
+  return esp_ping_start(ping_session) == ESP_OK;
+}
+
+void SharkSense::trafficStop() {
+  if (ping_session) {
+    esp_ping_stop(ping_session);
+    esp_ping_delete_session(ping_session);
+    ping_session = nullptr;
+  }
+  if (ps_changed) { esp_wifi_set_ps(old_ps); ps_changed = false; }
+}
+
+void SharkSense::run(uint8_t view) {
+  if (view >= V_COUNT) view = V_BODY;
+  if (WiFi.status() != WL_CONNECTED || !WiFi.BSSID()) { fail(view, "NOT ON WI-FI", "join a network first"); return; }
+
+  sh = (Shared*)heap_caps_calloc(1, sizeof(Shared), MALLOC_CAP_SPIRAM);
+  if (!sh) sh = (Shared*)calloc(1, sizeof(Shared));
+  SharkBands bands(&display_obj.tft);
+  if (!sh || !bands.begin(VW, VH, 1, 30000)) {
+    free(sh); sh = nullptr;
+    fail(view, "NOT ENOUGH MEMORY", "restart and try again");
+    return;
+  }
+  Engine& eng = sh->engine;
+  eng.reset();
+  memcpy(sh->bssid, WiFi.BSSID(), 6);
+
   auto cleanup = [&]() {
-    pingStop(ping);
+    trafficStop();
     csiStop();
-    if (ps_changed) esp_wifi_set_ps(old_ps);
-    spr.deleteSprite();
+    bands.end();
     free(sh); sh = nullptr;
   };
   if (!csiStart()) { cleanup(); fail(view, "CSI NOT AVAILABLE", "the radio refused"); return; }
-  ping = pingStart();
-  if (!ping) { cleanup(); fail(view, "PING FAILED", "restart and try again"); return; }
-  Serial.println(F("[SENSE] started; nothing is saved or sent"));
+  if (!trafficStart()) { cleanup(); fail(view, "PING FAILED", "restart and try again"); return; }
+  Serial.printf("[SENSE] started bands=%d heap=%u; nothing is saved or sent\n", bands.bands, (unsigned)ESP.getFreeHeap());
 
   const Palette pal = {WD_CYAN, WD_CYAN_SOFT, WD_CYAN_DIM, WD_WHITE, WD_BONE, WD_GREY,
                        WD_EDGE, WD_SURFACE, WD_AMBER, WD_RED};
-  Views<TFT_eSprite> draw{spr, pal, eng};
+  Views<TFT_eSprite> draw{bands.spr, pal, eng};
   Link link = {(int)WiFi.channel(), (int)WiFi.RSSI(), 0};
   BodyStyle style = B_MESH;
   bool flat = false;
   float yaw = 0.6f, phase = 0, amp = 0, breath = 0;
   uint32_t last_ms = millis(), last_sec = last_ms, last_draw = 0;
-  int got = 0;
+  int got = 0, draws = 0;
   bool down = false, lost = false;
   uint16_t px = 0;
   State told = ST_WAIT;
+  uint8_t quiet_s = 0;
 
   chrome(view);
   uint16_t tx, ty;
@@ -219,10 +226,12 @@ void SharkSense::run(uint8_t view) {
     }
     const uint32_t now = millis();
     eng.tick(now);
+    if (Serial.available()) break;                           // a serial command ends the view
 
     if (now - last_sec >= 1000) {
       link.fps = got * 1000 / (now - last_sec);
       got = 0; last_sec = now;
+      const int drawn = draws; draws = 0;
       if (WiFi.status() != WL_CONNECTED) { lost = true; break; }
       const uint8_t* b = WiFi.BSSID();
       if (b && memcmp(b, sh->bssid, 6) != 0) {               // moved to another access point
@@ -231,13 +240,15 @@ void SharkSense::run(uint8_t view) {
       }
       link.channel = WiFi.channel();
       eng.estimateBreathing();
-      if (eng.state != told) {
-        told = eng.state;
-        Serial.printf("[SENSE] %s score=%.2f bpm=%.0f frames/s=%d\n", stateName(told), eng.score, eng.bpm, link.fps);
+      if (eng.state != told || ++quiet_s >= 5) {
+        told = eng.state; quiet_s = 0;
+        Serial.printf("[SENSE] %s frames/s=%d rssi=%d energy=%.4f limit=%.4f score=%.2f bpm=%.0f quality=%d draw=%dfps\n",
+                      stateName(told), link.fps, link.rssi, eng.energy, eng.threshold, eng.score, eng.bpm, eng.bpm_quality, drawn);
       }
     }
 
     // Touch: keys and tabs act on press, dragging turns the figure.
+    if (shark_link_obj.takeBack()) break;
     if (display_obj.updateTouch(&tx, &ty, 350)) {
       const int by = (int)ty - BODY_Y;
       if (!down) {
@@ -267,15 +278,14 @@ void SharkSense::run(uint8_t view) {
       phase = fmodf(phase + dt * (2.5f + 3.2f * amp), 6.2831853f);
       breath = eng.bpm > 0 ? fmodf(breath + dt * eng.bpm / 60.0f, 1.0f) : 0;
       const float pulse = 0.5f - 0.5f * cosf(6.2831853f * breath);
-      spr.fillSprite(TFT_BLACK);
-      switch (view) {
+      bands.frame(0, BODY_Y, [&]() { switch (view) {
         case V_BREATH: draw.breathing(link, pulse, yaw, flat, now); break;
         case V_WAVES:  draw.waves(link, yaw, flat, now); break;
         case V_HEAT:   draw.heat(link, yaw, flat, now); break;
         case V_BARS:   draw.bars(link, yaw, flat, now); break;
         default:       draw.body(link, yaw, phase, amp, pulse * 0.08f, style, now); break;
-      }
-      spr.pushSprite(0, BODY_Y);
+      } });
+      draws++;
     }
     delay(5);
   }

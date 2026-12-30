@@ -915,7 +915,7 @@ class WiFiScan
     uint8_t connected_devices = 0;
 
 
-    static MacEntry mac_entries[mac_history_len_half];
+    static MacEntry* mac_entries;   // in the extra memory, see RunSetup
     static uint8_t mac_entry_state[mac_history_len_half];
 
     String header_line = "WigleWifi-1.4,appRelease=" + (String)MARAUDER_VERSION + ",model=M5 SHARK v8,release=" + (String)MARAUDER_VERSION + ",device=M5 SHARK,display=SPI TFT,board=M5 SHARK v8,brand=M5Shark\nMAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,Type\n";
@@ -1477,7 +1477,7 @@ class WiFiScan
     bool ble_guard_locked = false;
     bool bleBootGuard();                  // setup() start: consume crash mark
     void bleBootOk();                     // setup() end: one clean boot
-    bool ensureBLE(const char* name = "");
+    bool ensureBLE(const char* name = "", bool listen_only = false);   // listeners share with the phone app
     void bleSoftStop();                   // stop scan/adv, keep stack resident
     void setBaseMacAddress(uint8_t macAddr[6]);
 

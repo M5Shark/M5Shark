@@ -152,7 +152,10 @@ struct MenuNode {
   uint8_t icon;
   bool selected;
   std::function<void()> callable;
+  uint8_t built = 0;   // sharkmenu::Id of the menu it was made for, when it was moved
 };
+
+#include "SharkMenuMap.h"
 
 // Full Menus
 struct Menu {
@@ -420,6 +423,16 @@ class MenuFunctions
       Menu appHackMenu;      // App Hacking (R158): web/app recon on the joined LAN
     #endif
     Menu wifiScannerMenu;
+    #ifdef MARAUDER_V8
+      // Groups of the organised menu (SharkMenuMap.h)
+      Menu networkMenu, protectMenu, detectMenu, findMenu, trafficMenu, connectMenu, targetsMenu, filesMenu, safetyMenu;
+      sharkmenu::Homes menu_homes;
+      Menu* menuOf(uint8_t id);
+      uint8_t idOf(const Menu* menu);
+      void phoneLock();                          // is this a menu for the device only?
+      void organizeMenus();
+    #endif
+    void runNode(const MenuNode& node);
     Menu wifiAttackMenu;
     /*#ifdef HAS_GPS
       Menu wardrivingMenu;
@@ -580,8 +593,10 @@ class MenuFunctions
       int8_t sense_after_join = -1;        // sense::View to open after the picker, -1 = RuView
       void buildRuViewConnect();   // scan APs and show the in-place picker
       void ruViewJoinAndRun(const String& ssid, const String& password);
+    public:
       void startWebTool(int mode); // launch a scan requested from Web Control
       void webNavAction(int code); // remote menu control from Web Control
+    private:
       void cardControlScreen();    // local SD summary + web-control handoff
       void ssidStudio();           // themed SSID generator (WiFi General)
       void scanApStudio();         // themed active AP survey (WiFi General)

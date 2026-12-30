@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>M5Shark V8</title>
+<meta name="description" content="A pocket device with its own touch screen that shows the Wi-Fi, Bluetooth and GPS signals around you. Try it on this page.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="img/screens.png">
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+<header class="bar" id="top"><a class="brand" href="#top" aria-label="M5Shark V8, top of page">SHARK</a>
+  <nav id="nav" aria-label="Page"><a href="#hardware"><i data-icon="Device"></i>Hardware</a><a href="#tools"><i data-icon="WiFi Radar"></i>Tools</a><a href="#flash"><i data-icon="Update Firmware"></i>Flash</a><a href="#phone"><i data-icon="Phone App"></i>App</a><a href="#questions"><i data-icon="Device Info"></i>Questions</a></nav>
+  <button type="button" class="btn" id="open" aria-expanded="false" aria-controls="nav">Menu</button><b class="price">US$120</b><a class="btn full" href="{{BUY}}">Buy</a></header>
+<main>
+<section class="desk" id="desk" aria-label="M5Shark V8"><div class="in">
+  <div class="say"><h1>M5Shark V8</h1><p>A pocket device that shows you the Wi‑Fi, Bluetooth and GPS signals around you, on its own touch screen.</p></div>
+  <div class="menu" id="menu" role="group" aria-label="Choose a tool. It runs on the M5Shark’s screen">{{TILES}}</div>
+  <div class="glass"><div class="lcd" id="one" role="group" aria-label="The M5Shark’s touch screen"></div></div>
+  <div class="read" id="read"><b>Tap the screen</b><span>It works like the real one.</span></div>
+  <div class="act"><a class="btn full" href="{{BUY}}">Buy</a><a class="btn" href="#flash">Flash</a><button type="button" class="btn" id="power">Restart</button></div>
+  <p class="small"><span id="tag"></span> This menu comes with the next firmware update. <button type="button" class="link pause">Pause</button></p></div>
+</section>
+
+<section class="hard" id="hardware"><div class="view" id="view"><div class="shot" data-of="front" data-w="670" data-h="1426"><img src="img/device.webp" width="670" height="1426" alt="Front of the M5Shark, with the skull start on its screen" loading="lazy"><div class="lcd" id="three" aria-hidden="true"></div></div><img class="shot" data-of="back" data-w="800" data-h="1235" src="img/back.webp" width="800" height="1235" alt="Back of the M5Shark with its label and four screws" loading="lazy"><img class="shot" data-of="side" data-w="1254" data-h="700" src="img/side.webp" width="1254" height="700" alt="Two M5Sharks from the side" loading="lazy"><i id="mark"></i></div>
+  <div><h2>Put together by hand, tested before it ships</h2><p>Choose a part and the photo moves to it.</p>
+  <ul class="parts" id="parts">{{PARTS}}</ul>
+  <h3>Inside</h3><dl>{{SPECS}}</dl>
+  <h3>In the box</h3><p>M5Shark V8, Wi‑Fi antenna, GPS antenna and a lanyard. The print files for the case are on <a href="{{GIT}}">GitHub</a>.</p></div>
+</section>
+
+<section class="find" id="tools"><div class="all"><h2>{{COUNT}} tools. Find yours.</h2><p>Choose one and the screen shows where it is in the menu. The ones marked “Runs here” open.</p>
+    <div class="seek"><label class="hide" for="q">Search the tools</label><input id="q" type="search" placeholder="camera, router, GPS …" autocomplete="off" spellcheck="false"></div>
+    <div class="chips" id="chips" role="group" aria-label="Show tools from"></div>
+    <p class="hide" id="count" role="status"></p>
+    <ul class="list" id="list"></ul>
+    <p class="none" id="none" hidden>Nothing with that name. Try a shorter word, such as “cam” or “scan”.</p>
+    <p><button type="button" class="btn" id="more"></button></p>
+    <p class="small">Tests that are only for your own network are not in this list. You find them on <a href="{{GIT}}">GitHub</a>.</p></div>
+  <div class="side"><div class="glass"><div class="lcd" id="two" role="group" aria-label="The M5Shark’s menu"></div></div><p class="path" id="path" role="status"></p></div>
+</section>
+
+<section class="flash" id="flash"><div><h2>Flash it from this page</h2><p>This page installs the firmware on your M5Shark over USB. You need Chrome or Edge on a computer and a USB‑C cable that carries data.</p>
+  <ol id="todo"><li><span><b>Plug it in</b> and switch it on.</span></li><li><span><b>Press Install</b> and choose the port with “USB Serial” or “CH340” in its name.</span></li><li><span><b>Wait until the skull is full.</b> Then the M5Shark starts again by itself.</span></li></ol>
+  <fieldset id="how"><legend class="hide">How to install</legend>
+  <label class="pick"><input type="radio" name="how" value="keep" checked><b>Update</b><span>Keeps your settings and saved networks.</span></label>
+  <label class="pick"><input type="radio" name="how" value="wipe"><b>Clean install</b><span>Wipes the M5Shark first. For one that no longer starts.</span></label></fieldset>
+  <div class="go"><button type="button" class="btn full" id="install">Install {{VER}}</button><button type="button" class="btn" id="stop" hidden>Stop</button><button type="button" class="btn" id="watch">Watch a demo</button></div>
+  <p class="stat" id="stat" role="status">{{VER}} is the newest public version, {{MB}} MB.</p>
+  <details id="logbox"><summary>Show what happens</summary><pre id="log" tabindex="0" aria-label="Messages from the installer"></pre></details>
+  <p class="small">If your M5Shark already has a newer version, the page says so first and changes nothing. The menu and the skull shown here come with the next version.</p>
+  <p class="small">No computer? Copy update.bin from <a href="{{GIT}}/releases">GitHub</a> to the memory card and choose Update Firmware on the M5Shark. The firmware is open, so you can also read it and change it.</p></div>
+  <div class="glass"><div class="lcd"><canvas id="burn" width="240" height="320" role="img" aria-label="The M5Shark’s screen with a skull that fills up while the firmware is installed"></canvas></div></div>
+</section>
+
+<section class="app" id="phone"><div><h2>A phone app is on its way</h2>
+  <p>It connects over Bluetooth, shows the M5Shark’s screen while you use it, runs the safety tools, opens your files and installs updates.</p>
+  <p>The iPhone version is being tested now. It is not in the App Store yet, and there is no Android version yet.</p></div>
+  <div class="cut"><img src="img/app.webp" width="600" height="1304" alt="The iPhone app with a pixel M5Shark on green, its battery, firmware and memory card" loading="lazy"></div>
+</section>
+<section class="qa" id="questions"><h2>Questions</h2><div>{{QA}}</div></section>
+<section class="end green"><p class="huge" aria-hidden="true">M5Shark V8</p><div><p>US$120. Ships worldwide.</p><a class="btn full" href="{{BUY}}">Buy at m5shark.com</a></div></section>
+</main>
+<footer><nav aria-label="Links"><a href="https://m5shark.com/collections/all">Shop</a><a href="{{GIT}}">GitHub</a><a href="https://m5shark.com/pages/contact">Contact</a></nav>
+<p>For use on networks and devices that are yours or that you have permission to test.</p></footer>
+<script type="module">
+const DATA = {{DATA}};
+const FW = {{FW}};
+const PARTS = {{SPOTS}};
+{{JS}}
+{{FLASHJS}}
+</script>
+</body>
+</html>

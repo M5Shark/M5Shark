@@ -469,6 +469,7 @@ m5shark/
 mcp-server/                AI control server (61 tools)
 tools/tft_espi_c5/         TFT_eSPI patch for the ESP32-C5
 hardware/                  3D-printable case
+docs/                      web page with a working device screen and a browser installer
 ```
 
 ![divider](assets/10-ascii-divider.gif)

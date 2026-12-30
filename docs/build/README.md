@@ -22,7 +22,7 @@ python3 docs/build/build.py
 
 ## The installer
 
-The page installs the public firmware in `docs/flash/r158` over USB with [esptool-js](https://github.com/espressif/esptool-js) (Apache 2.0). It needs Chrome or Edge on a computer.
+The page installs the public firmware in `docs/flash/r159` over USB with [esptool-js](https://github.com/espressif/esptool-js) (Apache 2.0). It needs Chrome or Edge on a computer.
 
 Before it writes, it reads what is on the M5Shark. If that is newer than the public version, or a different build with the same number, it changes nothing and asks first.
 

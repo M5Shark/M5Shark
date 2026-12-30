@@ -14,13 +14,13 @@ tiles=['Safety Check','Hidden Cam Finder','Tracker Watch','Evil Twin Watch','WiF
 specs=[('Chip','ESP32‑C5'),('Other radios','Bluetooth 5 LE, Zigbee and Thread (802.15.4)'),('Battery','2000 mAh, built in'),('Charging','USB‑C, 5 V / 1 A')]
 qa=[('Do I need a phone or a computer?','No. The M5Shark has its own screen and battery and works alone.'),
 ('Will it find every hidden camera?','No. It finds cameras that send over Wi‑Fi. A camera that is switched off, or that only records to a card, sends nothing and stays invisible to it. Treat every result as a clue and look with your own eyes too. If you find something in a rented room, take a photo, tell the host or the police, and do not take it apart.'),
-('What does WiFi Body see?','Movement. A person who moves changes the Wi‑Fi signal in a room, and the M5Shark reads those changes. It does not see a picture and cannot tell who is there. The breathing estimate is not a medical reading. WiFi Sensing comes with the next firmware update.'),
+('What does WiFi Body see?','Movement. A person who moves changes the Wi‑Fi signal in a room, and the M5Shark reads those changes. It does not see a picture and cannot tell who is there. The breathing estimate is not a medical reading. WiFi Sensing is new in R159 and still in development.'),
 ('Where may I use it?','Use the testing tools only on networks and devices that are yours, or that you have permission to test. The rules differ from country to country.'),
 ('What else do I need?','A USB‑C cable for charging, and a microSD card if you want to save files or install updates from the card.'),
 ('How do I update it?','<a href="#flash">Flash it from this page</a> with a computer, or copy the file update.bin from GitHub to the microSD card and choose Update Firmware on the device. Very old versions need one update over USB first.'),
 ('Does it belong to ESP32 Marauder?','No. The hardware works with ESP32 Marauder firmware, but M5Shark is a separate project and is not connected to it.')]
 files=[('m5shark.bin','firmware',0x10000),('bootloader.bin','bootloader',0x2000),('partitions.bin','partition table',0x8000),('boot_app0.bin','start selector',0xe000)]
-V='R158'; D=f'flash/{V.lower()}/'; raw={f:open(B+'../'+D+f,'rb').read() for f,_,_ in files}
+V='R159'; D=f'flash/{V.lower()}/'; raw={f:open(B+'../'+D+f,'rb').read() for f,_,_ in files}
 fw={'version':V,'dir':D,'lib':'flash/esptool-js-0.7.1.js','files':[{'file':f,'name':n,'at':a,'sha256':hashlib.sha256(raw[f]).hexdigest()} for f,n,a in files]}
 count=sum(1 for m in data['menus'].values() for t in m['t'] if t[0]!='back' and t[0] not in data['menus'])
 js=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')

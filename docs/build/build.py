@@ -18,9 +18,10 @@ qa=[('Do I need a phone or a computer?','No. The M5Shark has its own screen and 
 ('Where may I use it?','Use the testing tools only on networks and devices that are yours, or that you have permission to test. The rules differ from country to country.'),
 ('What else do I need?','A USB‑C cable for charging, and a microSD card if you want to save files or install updates from the card.'),
 ('How do I update it?','<a href="#flash">Flash it from this page</a> with a computer, or copy the file update.bin from GitHub to the microSD card and choose Update Firmware on the device. Very old versions need one update over USB first.'),
+('Can I add apps?','Yes, since R160. An app is one small text file on the memory card. Twelve are ready: games like Reef Run and Tower, and tools like Best Spot and Focus. <a href="https://github.com/M5Shark/M5Shark/tree/main/docs/apps">Get them on GitHub</a>, copy them into the folder APPS on the card and open Fun, then Apps. You can also make your own. Apps cannot read your files, go online or attack anything.'),
 ('Does it belong to ESP32 Marauder?','No. The hardware works with ESP32 Marauder firmware, but M5Shark is a separate project and is not connected to it.')]
 files=[('m5shark.bin','firmware',0x10000),('bootloader.bin','bootloader',0x2000),('partitions.bin','partition table',0x8000),('boot_app0.bin','start selector',0xe000)]
-V='R159'; D=f'flash/{V.lower()}/'; raw={f:open(B+'../'+D+f,'rb').read() for f,_,_ in files}
+V='R160'; D=f'flash/{V.lower()}/'; raw={f:open(B+'../'+D+f,'rb').read() for f,_,_ in files}
 fw={'version':V,'dir':D,'lib':'flash/esptool-js-0.7.1.js','files':[{'file':f,'name':n,'at':a,'sha256':hashlib.sha256(raw[f]).hexdigest()} for f,n,a in files]}
 count=sum(1 for m in data['menus'].values() for t in m['t'] if t[0]!='back' and t[0] not in data['menus'])
 js=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')

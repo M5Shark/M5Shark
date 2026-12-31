@@ -46,8 +46,8 @@ class Port extends EventTarget {
 export const fake = Object.assign(new EventTarget(), { ports: [new Port()], async getPorts() { return this.ports; }, async requestPort(o) { this.asked = o; if (!this.ports.length) throw new DOMException('No port selected by the user.', 'NotFoundError'); return this.ports[0]; } });
 export function install(opt = {}) { Object.assign(dev, opt); Object.defineProperty(navigator, 'serial', { value: fake, configurable: true }); return dev; }
 
-// puts a firmware on the pretend device: put('R159', 0) = the public one, put('R160', 9) = another build, in the second place when slot is 1
+// puts a firmware on the pretend device: put('R160', 0) = the public one, put('R161', 9) = another build, in the second place when slot is 1
 export async function put(name, print, slot = 0) {
-  const get = async f => new Uint8Array(await (await fetch(new URL('../flash/r159/' + f, import.meta.url))).arrayBuffer()), app = (await get('m5shark.bin')).slice(0, 0x2000), i = new TextDecoder('latin1').decode(app).indexOf('R159'); if (print) app.fill(print, 0xB0, 0xD0); [...name].forEach((c, n) => { app[i + n] = c.charCodeAt(0); });
+  const get = async f => new Uint8Array(await (await fetch(new URL('../flash/r160/' + f, import.meta.url))).arrayBuffer()), app = (await get('m5shark.bin')).slice(0, 0x2000), i = new TextDecoder('latin1').decode(app).indexOf('R160'); if (print) app.fill(print, 0xB0, 0xD0); [...name].forEach((c, n) => { app[i + n] = c.charCodeAt(0); });
   dev.flash.set(await get('partitions.bin'), 0x8000); dev.flash.fill(0xFF, 0xe000, 0x10000); if (slot) dev.flash.set([2, 0, 0, 0], 0xf000); dev.flash.set(app, slot ? 0x380000 : 0x10000);
 }

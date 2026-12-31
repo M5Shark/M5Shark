@@ -1,0 +1,312 @@
+{
+ "format": 1,
+ "apps": [
+  {
+   "id": "reef-run",
+   "device": "m5shark",
+   "name": "Reef Run",
+   "version": 1,
+   "api": 1,
+   "kind": "game",
+   "about": "Hold to swim up, eat fish",
+   "more": "Hold a finger on the screen and the shark swims up, let go and it sinks. Slip through the gaps in the reef and eat the fish. It gets faster.",
+   "uses": [],
+   "file": "reef-run.lua",
+   "size": 5806,
+   "sha256": "13f3912283184b21e59c0e364655c96a53350dafcddaec50a50a37f51d3322f3",
+   "icon": "000000000e00000e00001e00001e00403e00407f0041ff8047ff607ffff07ffff077ffe071ffc0607800407000006000000400100400100e003c0e383c0e383c0e38",
+   "pictures": [
+    "reef-run-1.png",
+    "reef-run-2.png",
+    "reef-run-3.png"
+   ]
+  },
+  {
+   "id": "tower",
+   "device": "m5shark",
+   "name": "Tower",
+   "version": 1,
+   "api": 1,
+   "kind": "game",
+   "about": "Drop each floor in place",
+   "more": "Each floor slides from side to side. Tap to drop it. What hangs over is cut off, so the next floor gets smaller. Hit it exactly and the floor grows back a little.",
+   "uses": [],
+   "file": "tower.lua",
+   "size": 3959,
+   "sha256": "eeeb1fd9902bf079a979c5952fda4c4505e934faaab12d4113c3020aeb91da98",
+   "icon": "00000007ffe007ffe007ffe00000000000003fffc03999c03999c03fffc00000001fffe01ccce01ccce01fffe00000003fffe03999e03999e03fffe0000000fffffc",
+   "pictures": [
+    "tower-1.png",
+    "tower-2.png",
+    "tower-3.png"
+   ]
+  },
+  {
+   "id": "bricks",
+   "device": "m5shark",
+   "name": "Bricks",
+   "version": 1,
+   "api": 1,
+   "kind": "game",
+   "about": "Move the bat with a finger",
+   "more": "Move your finger to move the bat and keep the ball in the air. Bright bricks need two hits. Now and then something falls out: catch it for a wider bat or one more ball. Six walls, then they come back faster.",
+   "uses": [],
+   "file": "bricks.lua",
+   "size": 5866,
+   "sha256": "06cb82926d0398604e5111c908c01582a631161e2886ae3489e95169c56b9ab1",
+   "icon": "000000fdfdfcfdfdfcfdfdfc000000ffbefcffbefcffbefc000000fde000fde000fde00000030000078000078000030000000000000000000007ff0007ff0007ff00",
+   "pictures": [
+    "bricks-1.png",
+    "bricks-2.png",
+    "bricks-3.png"
+   ]
+  },
+  {
+   "id": "merge",
+   "device": "m5shark",
+   "name": "Merge",
+   "version": 1,
+   "api": 1,
+   "kind": "game",
+   "about": "Swipe equal numbers together",
+   "more": "Swipe up, down, left or right. Two equal numbers that meet become one of twice the size. How far do you get before the board is full? Your game is kept when you leave.",
+   "uses": [],
+   "file": "merge.lua",
+   "size": 3662,
+   "sha256": "27853615a71510dec7aff8d6ebc239f357b8ea6f6ddb3237763512cd9a2a89f2",
+   "icon": "7f0000ff8000c18000dd8000dd8ffcdd9ffcc19ffcff9ffc7f1e3c001e1c08ffdc08ff3c001efc7f1e1cff9ffcc19ffcdd9ffcdd8ffcdd8000c18000ff80007f0000",
+   "pictures": [
+    "merge-1.png"
+   ]
+  },
+  {
+   "id": "mines",
+   "device": "m5shark",
+   "name": "Mines",
+   "version": 1,
+   "api": 1,
+   "kind": "game",
+   "about": "Open the field, not a mine",
+   "more": "A number tells how many mines touch that square. Open every square that has none. Press FLAG to mark the ones you are sure of. The first square is always safe.",
+   "uses": [],
+   "file": "mines.lua",
+   "size": 3803,
+   "sha256": "bc16cb2d26ce47c5292e376412b99013511e2e658cfba46d668dc642d19601fa",
+   "icon": "00000000300000300000300000300008304005fe8003ff00063f80063f80063f807ffff87ffff807ff8007ff8007ff8003ff0005fe80083040003000003000000000",
+   "pictures": [
+    "mines-1.png",
+    "mines-2.png"
+   ]
+  },
+  {
+   "id": "trip",
+   "device": "m5shark",
+   "name": "Trip",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "Distance, time and speed",
+   "more": "Counts how far you go by foot, bike or car, with the time, the average and the top speed. PAUSE stops the count. The trip is kept when you leave, and nothing about where you were is saved.",
+   "uses": [
+    "gps"
+   ],
+   "file": "trip.lua",
+   "size": 2584,
+   "sha256": "fee9c31419f47d2f3de47faf632aa950763b154a6e0388691b113e544777f6c3",
+   "icon": "0006000007800007e00007f80007f000ffc001070002060002060002060001060000fe000001000000801c00803e008077010063fe007700003e00001c0000000000",
+   "pictures": [
+    "trip-1.png"
+   ]
+  },
+  {
+   "id": "best-spot",
+   "device": "m5shark",
+   "name": "Best Spot",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "Where is your Wi-Fi best?",
+   "more": "Pick your Wi-Fi, then walk around. The big number shows how strong it is right here, the curve what it was on the way. MARK remembers a place, so you find the best spot for a desk or a camera. It only listens.",
+   "uses": [
+    "wifi"
+   ],
+   "file": "best-spot.lua",
+   "size": 3275,
+   "sha256": "a5f833d1d278a1c009cd355dc2a107d1b09b19903b420b1da3e2a79246d4b15b",
+   "icon": "00000000fc0003ff000703800601800c00c00c30c01878601878601878600c30c00c00c007ff8007ff8003ff0001fe0000fc000078000078000030003f33f03f03f0",
+   "pictures": [
+    "best-spot-1.png",
+    "best-spot-2.png"
+   ]
+  },
+  {
+   "id": "focus",
+   "device": "m5shark",
+   "name": "Focus",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "Work, then a real break",
+   "more": "Pick how long you want to work and press START. When the time is up the screen flashes and the break begins by itself. It counts the rounds you finished.",
+   "uses": [],
+   "file": "focus.lua",
+   "size": 2295,
+   "sha256": "e6c437ff1bd89bb3c559eaf72b341a7a05dd78c04d79e4815fc2188e46cc83d1",
+   "icon": "00780000780000303000fc3803ff1c07878c0e31c01c30e0383070303030303030303f30303f303000303000303000303800701c00e00e01c007878003ff0000fc00",
+   "pictures": [
+    "focus-1.png",
+    "focus-2.png"
+   ]
+  },
+  {
+   "id": "passwords",
+   "device": "m5shark",
+   "name": "Passwords",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "Makes strong passwords",
+   "more": "Makes a new password from the chip's own random noise. Pick the length and the style. It is only shown on this screen: never kept, never sent. EASY makes one you can read out loud.",
+   "uses": [],
+   "file": "passwords.lua",
+   "size": 2917,
+   "sha256": "394ef61ca79a11792082e2858921689598e4e1eb604ee79ac31c23cdde9664a5",
+   "icon": "0000000000000000000000000000007ffff8fffffcc0000cd5540cce380cdf7c0cce380cd554ecc000ecc0000cfffffc7ffff8000000000000000000000000000000",
+   "pictures": [
+    "passwords-1.png",
+    "passwords-2.png"
+   ]
+  },
+  {
+   "id": "dice",
+   "device": "m5shark",
+   "name": "Dice",
+   "version": 1,
+   "api": 1,
+   "kind": "fun",
+   "about": "One to six dice, or a coin",
+   "more": "Tap to roll. Pick how many dice you need, or flip a coin. The numbers come from the chip's own random noise, so they are fair.",
+   "uses": [],
+   "file": "dice.lua",
+   "size": 3160,
+   "sha256": "7f1dcff43bc53a7db9cc67246d294c56e780b2c46c49d1dce11d0e5ad8a43dfe",
+   "icon": "0000003ffff07ffff86000186000186703986703986703986000186078186078186078186078186000186703986703986703986000186000187ffff83ffff0000000",
+   "pictures": [
+    "dice-1.png",
+    "dice-2.png",
+    "dice-3.png"
+   ]
+  },
+  {
+   "id": "life",
+   "device": "m5shark",
+   "name": "Life",
+   "version": 1,
+   "api": 1,
+   "kind": "fun",
+   "about": "Cells that live and die",
+   "more": "Conway's Game of Life. A cell lives on with two or three neighbours and is born where there are exactly three. Draw your own with a finger, press PLAY and watch what becomes of it.",
+   "uses": [],
+   "file": "life.lua",
+   "size": 3027,
+   "sha256": "759f6072c039db578cfac243b148ceb8817ba26b03348b2d7827e9105348ceaf",
+   "icon": "00000000f80000f80000f80000f80000f8000000000003e00003e00003e00003e00003e00000003efbe03efbe03efbe03efbe03efbe0000000000000000000000000",
+   "pictures": [
+    "life-1.png",
+    "life-2.png",
+    "life-3.png"
+   ]
+  },
+  {
+   "id": "mirror",
+   "device": "m5shark",
+   "name": "Mirror",
+   "version": 1,
+   "api": 1,
+   "kind": "fun",
+   "about": "One line becomes a pattern",
+   "more": "Draw with a finger and the line is mirrored around the middle, two to sixteen times. Change the pen and the shade as you go. Every scribble looks planned.",
+   "uses": [],
+   "file": "mirror.lua",
+   "size": 2113,
+   "sha256": "76671910fd0d644989f8d572d36f0c27555050874d1f7c1e2e5caeb5b04510a8",
+   "icon": "00000000000000400000c00000c000014fc001498020ce003848001a00000a82c00a02400000a000482001cc10064a000fca00000c00000c00000800000000000000",
+   "pictures": [
+    "mirror-1.png",
+    "mirror-2.png"
+   ]
+  },
+  {
+   "id": "something_new",
+   "device": "sharkdeck",
+   "name": "Something new",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "Tells you when a new signal stays",
+   "more": "Learns the air for a minute, then tells you when a new strong signal comes up and stays.",
+   "uses": [
+    "radio"
+   ],
+   "file": "sharkdeck/something_new.py",
+   "size": 1071,
+   "sha256": "7efd55bc745f01ed05c6f12256f683761102bfd147b2216cb6241839f54758a9",
+   "icon": "000000000000006060006f60000f00000f00000f0000ef7000ef70000f00000f00000f00060f00060f00360f3036cf3036cf300000007ffff87ffff8000000000000",
+   "pictures": []
+  },
+  {
+   "id": "rush_hour",
+   "device": "sharkdeck",
+   "name": "Rush hour",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "When is the air full?",
+   "more": "One column for each minute, two hours long: when is the air in this place full?",
+   "uses": [
+    "radio"
+   ],
+   "file": "sharkdeck/rush_hour.py",
+   "size": 631,
+   "sha256": "9cb0842e7f9f01f8dbe5fe71ca4b19df8bd88276d09d7becf4afd9b841761dc5",
+   "icon": "0000000fc0003ff00033300063187063187063d87063d870601870601f703037703ff7700fc770000770007770007770077770077770777770777770777770000000",
+   "pictures": []
+  },
+  {
+   "id": "zigbee_channel",
+   "device": "sharkdeck",
+   "name": "Zigbee channel finder",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "The quietest channel for lamps",
+   "more": "Which Zigbee channel is the quietest for lamps and sensors. Leave it on for a minute.",
+   "uses": [
+    "radio"
+   ],
+   "file": "sharkdeck/zigbee_channel.py",
+   "size": 577,
+   "sha256": "d966b0e288a04d7eb374de48e6439ce0eff79f01ebe1944dbee2c88487898b64",
+   "icon": "0000000000007000007000e07000e07380e07380e07380e07380e07380e07380e0739ce0739ce0739ce0000000000000fffff0fffff0000000001c00003e00007f00",
+   "pictures": []
+  },
+  {
+   "id": "bluetooth_lanes",
+   "device": "sharkdeck",
+   "name": "Bluetooth lanes",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "How busy phones and tags keep it",
+   "more": "How busy the three channels are where phones, tags and watches call out.",
+   "uses": [
+    "radio"
+   ],
+   "file": "sharkdeck/bluetooth_lanes.py",
+   "size": 453,
+   "sha256": "6abcc65564d1b05aa5c83498fbf8fbc9d3477d0c8afe3c69df613802475f7a50",
+   "icon": "000000787878fcfcfcccccccccccccccfcccccfcccccfcccccfcccccfcccccfcccccfcccfcfcccfcfcccfcfcccfcfcfcfcfcfcfcfcfcfcfcfcfcfcfc787878000000",
+   "pictures": []
+  }
+ ]
+}

@@ -95,7 +95,7 @@ class SharkWeb {
 
     // The same panel functions for the Bluetooth phone link, on the main task
     // and without the AP. `after` is what to do once the answer has gone out.
-    struct After { enum Kind : uint8_t { Nothing, Menu, Tool, Wifi, Restart } kind = Nothing; int n = 0; String ssid, password; };
+    struct After { enum Kind : uint8_t { Nothing, Menu, Tool, Wifi, Restart, App } kind = Nothing; int n = 0; String ssid, password, app; };
     // in_tool: a tool with its own screen loop is running; can_back: it takes Back from here.
     uint16_t serve(const sharklink::Request& r, String& out, After& after, bool in_tool = false, bool can_back = true);
     void runAfter(After& a);

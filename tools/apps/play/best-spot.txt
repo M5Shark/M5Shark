@@ -1,0 +1,38 @@
+run 500
+shot best-spot-0
+wifi Home 48:0F:CF:11:22:33 -52 6
+wifi Cafe_Guest 48:0F:CF:11:22:34 -61 1
+wifi Livebox-4A20 48:0F:CF:11:22:35 -67 11
+wifi Freebox-Attic 48:0F:CF:11:22:36 -71 36
+wifi Printer 48:0F:CF:11:22:37 -78 6
+wifi SFR_B2F0 48:0F:CF:11:22:38 -83 44
+wifi Garage 48:0F:CF:11:22:39 -88 1
+run 100
+shot best-spot-1
+tap 60 40
+level 0 -70
+run 900
+level 0 -66
+run 900
+level 0 -61
+run 900
+tap 60 230
+level 0 -57
+run 900
+level 0 -49
+run 900
+tap 60 230
+level 0 -55
+run 900
+level 0 -63
+run 900
+level 0 -72
+run 900
+tap 60 230
+level 0 -58
+run 900
+level 0 -47
+run 900
+shot best-spot-2
+tap 200 230
+run 100

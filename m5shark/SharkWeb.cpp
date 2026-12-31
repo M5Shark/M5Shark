@@ -15,6 +15,7 @@
 #include "SharkUI.h"
 #include "SharkPrank.h"
 #include "SharkQR.h"
+#include "SharkApps.h"
 #ifdef HAS_SD
   #include <SD.h>
 #endif
@@ -708,6 +709,7 @@ uint16_t SharkWeb::serve(const sharklink::Request& r, String& out, After& after,
     if (path == "/api/themes") { out = themeListJson(); return 200; }
     if (path == "/api/tools") { out = toolListJson(false); return 200; }
     if (path == "/api/card") { out = cardJson(); return 200; }
+    if (path == "/api/apps") { out = shark_apps_obj.json(); return 200; }
     if (path == "/api/wifi/scan") {
       if (isActive()) scan_request = true;      // capture() does the looking
       else if (!busy) collectScan();
@@ -766,6 +768,17 @@ uint16_t SharkWeb::serve(const sharklink::Request& r, String& out, After& after,
     after.kind = After::Tool; after.n = n;
     return 200;
   }
+  if (path == "/api/app/open") {
+    if (!text("id") || !SharkApps::goodFile(String(v) + ".lua")) return 400;
+    if (!sd_obj.supported || !SD.exists(String("/APPS/") + v + ".lua")) return 404;
+    if (busy) return 409;
+    after.kind = After::App; after.app = v;
+    return 200;
+  }
+  if (path == "/api/app/delete") {
+    if (!text("id") || !SharkApps::goodFile(String(v) + ".lua")) return 400;
+    return shark_apps_obj.remove(v) ? 200 : 404;
+  }
   if (path == "/api/wifi/join") {
     if (!text("ssid") || !*v || strlen(v) > 32) return 400;
     after.ssid = v;
@@ -783,13 +796,14 @@ uint16_t SharkWeb::serve(const sharklink::Request& r, String& out, After& after,
   }
   if (path == "/api/put") {                     // one block of a file, in order
     long off = 0, total = 0;
-    const bool scripts = text("target") && !strcmp(v, "scripts");
+    const bool scripts = text("target") && !strcmp(v, "scripts"), apps = text("target") && !strcmp(v, "apps");
     const String name = text("name") ? cleanFilename(v) : String();
-    const String file = String(scripts ? "/SCRIPTS/" : "/") + name, part = String(scripts ? "/SCRIPTS/" : "/") + "phone.part";
+    const String dir = scripts ? "/SCRIPTS/" : apps ? "/APPS/" : "/", file = dir + name, part = dir + "phone.part";
+    if (apps && !SharkApps::goodFile(name)) return 400;
     if (!sd_obj.supported || !name.length() || protectedPath(file)) return 400;
-    if (!number("off", off) || !number("total", total) || off < 0 || total < 0 || total > (scripts ? 65536 : 2097152)) return 400;
+    if (!number("off", off) || !number("total", total) || off < 0 || total < 0 || total > (scripts || apps ? 65536 : 2097152)) return 400;
     if (r.size > sharklink::BLOCK || off + (long)r.size > total || (!r.size && total)) return 400;
-    if (!off) { if (scripts) SD.mkdir("/SCRIPTS"); if (SD.exists(part)) SD.remove(part); }
+    if (!off) { if (scripts) SD.mkdir("/SCRIPTS"); if (apps) SD.mkdir("/APPS"); if (SD.exists(part)) SD.remove(part); }
     File f = SD.open(part, off ? FILE_APPEND : FILE_WRITE);
     if (!f) return 500;
     const bool in_order = (long)f.size() == off;
@@ -798,6 +812,7 @@ uint16_t SharkWeb::serve(const sharklink::Request& r, String& out, After& after,
     if (!in_order) return 409;
     if (!wrote) { SD.remove(part); return 507; }
     if (off + (long)r.size < total) return 200;
+    if (apps && !SharkApps::looksRight(part, name)) { SD.remove(part); return 400; }
     if (SD.exists(file)) SD.remove(file);       // the old one goes only when the new one is complete
     return SD.rename(part, file) ? 200 : 500;
   }
@@ -821,6 +836,9 @@ void SharkWeb::runAfter(After& a) {
     case After::Tool:
       menu_function_obj.startWebTool(a.n);
       if (!web) resume_pending = false;         // the Wi-Fi panel wasn't up, leave it down
+      break;
+    case After::App:
+      menu_function_obj.openApp(a.app);
       break;
     case After::Wifi:
       stop();

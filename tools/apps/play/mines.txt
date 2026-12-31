@@ -1,0 +1,19 @@
+run 100
+shot mines-0
+tap 120 140
+run 200
+tap 138 15
+tap 20 40
+tap 40 40
+tap 138 15
+run 3000
+shot mines-1
+tap 24 240
+tap 220 240
+tap 24 42
+tap 60 100
+tap 220 60
+tap 180 240
+tap 130 40
+run 200
+shot mines-2

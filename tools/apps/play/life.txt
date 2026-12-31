@@ -1,0 +1,13 @@
+run 100
+shot life-1
+tap 40 230
+run 9000
+shot life-2
+tap 150 230
+run 2500
+shot life-3
+tap 210 230
+drag 60 100 180 100 400
+run 100
+tap 100 230
+run 100

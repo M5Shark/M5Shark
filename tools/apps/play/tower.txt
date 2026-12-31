@@ -1,0 +1,13 @@
+run 300
+shot tower-0
+pilot if state ~= "play" then return (now() // 200) % 2 == 0 and 120 or nil, 120 end local d = cur.x + cur.v * 0.03 - floors[#floors].x if math.abs(d) < math.abs(cur.v) * 0.02 + (#floors % 3) * 1.5 and (now() // 60) % 2 == 0 then return 120, 120 end
+until #floors > 9
+shot tower-1
+until #floors > 24
+shot tower-2
+pilot return (now() // 200) % 2 == 0 and 120 or nil, 120
+until state == "over"
+pilot return nil
+run 900
+expect best
+shot tower-3

@@ -1,10 +1,10 @@
 ![M5SHARK](m5shark-r150-readme-banner.gif)
 
-# M5SHARK R159
+# M5SHARK R160
 
 [![Buy M5SHARK](https://img.shields.io/badge/Buy-M5SHARK-blue?style=for-the-badge&logo=shopify)](https://m5shark.com/products/m5shark-marauder-v8)
 
-![Version](https://img.shields.io/badge/version-R159-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![Radios](https://img.shields.io/badge/radios-WiFi%205GHz%20%7C%20BLE%20%7C%20802.15.4-teal) ![MCP](https://img.shields.io/badge/AI--Control-61%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
+![Version](https://img.shields.io/badge/version-R160-blue) ![Chip](https://img.shields.io/badge/chip-ESP32--C5-orange) ![Radios](https://img.shields.io/badge/radios-WiFi%205GHz%20%7C%20BLE%20%7C%20802.15.4-teal) ![MCP](https://img.shields.io/badge/AI--Control-61%20MCP%20Tools-purple) ![License](https://img.shields.io/badge/license-GPL--3.0-lightgrey)
 
 M5SHARK is a hand-held wireless security tool built on the ESP32-C5. It runs the SHARK firmware: a touch-screen terminal UI with four themes, more than 100 tools for Wi-Fi, Bluetooth, Zigbee/Thread, GPS, local networks and apps, and full control from an AI assistant over USB.
 
@@ -12,7 +12,13 @@ M5SHARK is a hand-held wireless security tool built on the ESP32-C5. It runs the
 
 ![Overview](assets/01-overview.png)
 
-## What's new in R159
+## What's new in R160
+
+- **Apps.** Small apps from the SD card: games, tools and fun. They run in a closed box without files, internet, Bluetooth or attacks. Get them with the iPhone app, or copy them into the folder `APPS`. Fun → Apps.
+- **Twelve apps to start with**: Reef Run, Tower, Bricks, Merge, Mines, Trip, Best Spot, Focus, Passwords, Dice, Life and Mirror.
+- **Make your own** in one text file: [how it works](docs/apps/README.md).
+
+## What was new in R159
 
 - **Wardriving fixed.** A second drive at the same place counted 0 networks and 0 Bluetooth devices, because the list of the last drive was never cleared ([#4](https://github.com/M5Shark/M5Shark/issues/4)). Big tables also moved to the extra memory, so Wi-Fi and Bluetooth have more room to run together.
 - **New menu.** All tools are sorted into eight groups on one page: WiFi, Bluetooth, Network, Protect, Detectors, GPS, Fun and Device. 15 double entries are gone. Every tool has its own icon.
@@ -82,7 +88,7 @@ The home screen is one page with eight groups.
 | **Protect** | Warns when something attacks you: Safety Check, SHARK GUARD, Deauth Guard, Evil Twin Watch, New Device Alert, WiFi Audit, ARP Guard, DNS/MITM Check… |
 | **Detectors** | Finds devices around you: Police Detector, Drone RID, plate cameras, hidden and LAN cameras, card skimmers, trackers |
 | **GPS** | GPS data, tracker, navigation radar, compass, speedometer |
-| **Fun** | Games, Wi-Fi and Bluetooth pranks |
+| **Fun** | Apps, Games, Wi-Fi and Bluetooth pranks |
 | **Device** | Phone App, Web Control, Operator Profile, Files (Card Control, Update Firmware…), Brightness, Theme, Settings, Safety, Device Info, Reboot |
 
 **Coming from R158?** The old groups Cyber Defense, Shark Lab and App Hacking are gone from the menu. Their tools are now in Protect, Detectors, Network, WiFi and Bluetooth.
@@ -452,6 +458,8 @@ m5shark/
 ├── SharkMenuMap.h         where every tool is in the menu
 ├── SharkLink.cpp/.h       Bluetooth link for the iPhone app
 ├── SharkPolice.cpp/.h     Police Detector
+├── SharkApps.cpp/.h       apps from the SD card (SharkAppsCore.h = the closed box)
+├── src/lua/               Lua 5.5, the language of the apps (MIT licence)
 ├── WiFiScan.cpp/.h        Wi-Fi scanning, sniffers, attacks, wardrive
 ├── SharkTheme.cpp/.h      4-theme engine (saved in NVS)
 ├── SharkProfileSprites.h  shark pet and profile sprites (packed 2-bit)
@@ -468,7 +476,9 @@ m5shark/
 └── SDInterface.cpp/.h     SD card and firmware update
 mcp-server/                AI control server (61 tools)
 tools/tft_espi_c5/         TFT_eSPI patch for the ESP32-C5
+tools/apps/                simulator, tests and packer for the apps
 hardware/                  3D-printable case
+docs/apps/                 the apps and how to make one
 docs/                      web page with a working device screen and a browser installer
 ```
 
@@ -498,6 +508,7 @@ docs/                      web page with a working device screen and a browser i
 
 ![Version History](assets/version-history.png)
 
+- **R160**: Apps from the SD card, twelve to start with.
 - **R159**: Wardriving fixed (second drive counted 0). Menu in eight groups, an icon for every tool, Safety Check, WiFi Sensing, Police Detector, new start, new shark pet, Bluetooth link for the iPhone app.
 - **R158**: App Hacking menu (Web App Finder, API Exposure Scan, Security Headers, Exposed Services, TLS Inspector, LAN Camera Finder, Router/UPnP Audit). Pet sprites packed to 2-bit (688 KB freed). Mac build auto-patches TFT_eSPI for the C5.
 - **R157**: Shark Guard all-in-one monitor; Evil Twin Watch, Hidden Cam Finder, DNS/MITM Check, New Device Alert, Tracker Watch, BLE Spam Detect.

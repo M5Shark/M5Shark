@@ -1,0 +1,22 @@
+run 100
+tap 120 90
+run 900
+shot dice-1
+tap 60 220
+tap 60 220
+tap 180 220
+run 900
+tap 60 220
+tap 180 220
+run 300
+shot dice-2
+run 700
+tap 60 220
+tap 180 220
+run 900
+shot dice-3
+tap 100 220
+tap 180 220
+run 900
+shot dice-4
+expect coin	b	1

@@ -1,0 +1,17 @@
+save rounds 3
+run 200
+shot focus-0
+tap 60 235
+run 95000
+shot focus-1
+tap 60 235
+run 200
+tap 40 200
+tap 60 235
+run 906000
+expect rounds	n	4
+shot focus-2
+run 7000
+shot focus-3
+run 300000
+shot focus-4

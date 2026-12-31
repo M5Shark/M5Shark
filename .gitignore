@@ -18,3 +18,5 @@
 !.gitignore
 !docs/
 !docs/**
+tools/apps/out/
+__pycache__/

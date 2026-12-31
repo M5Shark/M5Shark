@@ -1,0 +1,17 @@
+run 100
+drag 60 100 180 100 120
+drag 60 200 60 80 120
+drag 180 100 60 100 120
+drag 60 80 60 200 120
+drag 60 100 180 100 120
+drag 60 200 60 80 120
+drag 180 100 60 100 120
+drag 60 80 60 200 120
+drag 60 100 180 100 120
+drag 60 200 60 80 120
+run 300
+expect board
+shot merge-1
+tap 200 18
+run 200
+shot merge-2

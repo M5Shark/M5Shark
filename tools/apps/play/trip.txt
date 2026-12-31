@@ -1,0 +1,20 @@
+save total 48210.5
+run 300
+shot trip-0
+gps 48.8584 2.2945 18.4 9
+run 100
+tap 60 232
+gps 48.8584 2.2945 18.4 9 3120
+run 612000
+gps 48.8584 2.2945 24.7 11 1480
+run 90000
+shot trip-1
+tap 60 232
+expect total	n	528
+tap 200 232
+run 100
+tap 200 232
+run 100
+expect metres	n	0
+gps off
+run 100

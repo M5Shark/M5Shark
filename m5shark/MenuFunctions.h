@@ -595,6 +595,7 @@ class MenuFunctions
       void ruViewJoinAndRun(const String& ssid, const String& password);
     public:
       void startWebTool(int mode); // launch a scan requested from Web Control
+      void openApp(const String& id);   // an app from the SD card, asked for by the phone
       void webNavAction(int code); // remote menu control from Web Control
     private:
       void cardControlScreen();    // local SD summary + web-control handoff

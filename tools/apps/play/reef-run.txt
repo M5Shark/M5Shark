@@ -1,0 +1,12 @@
+run 700
+shot reef-run-0
+pilot if state ~= "play" then return (now() // 200) % 2 == 0 and 120 or nil, 120 end local g = 110 for _, r in ipairs(reefs) do if r.x + 34 > 30 then g = r.mid break end end if y + 13 + vy * 0.16 > g then return 120, 120 end
+until score > 6
+shot reef-run-1
+until score > 17
+shot reef-run-2
+pilot return nil
+until state == "over"
+run 900
+expect best
+shot reef-run-3

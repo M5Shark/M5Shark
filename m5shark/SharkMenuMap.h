@@ -171,6 +171,7 @@ static const Row SHARK_MENU_MAP[] = {
   {M_GPS, M_GPS, "NMEA Stream", nullptr},
 
   // Fun
+  {M_PRANK, M_MAIN, "Apps", nullptr},
   {M_PRANK, M_MAIN, "Games", nullptr},
   {M_PRANK, M_PRANK, "WiFi Pranks", nullptr},
   {M_PRANK, M_PRANK, "Bluetooth Pranks", nullptr},

@@ -23,6 +23,7 @@
   #if defined(HAS_BT)
     #include "BadUsb.h"
     #include "SharkGames.h"
+#include "SharkApps.h"
     #include "SharkChameleon.h"
     #include "SharkLink.h"
     #include <NimBLEDevice.h>
@@ -882,6 +883,14 @@ void MenuFunctions::webNavAction(int code) {
 // Launches a scan mode requested from Web Control (foreground or background).
 // StartScan tears the AP down for us, so this only sets up the screen and the
 // per-mode render helpers.
+void MenuFunctions::openApp(const String& id) {
+  #ifdef MARAUDER_V8
+    shark_web_obj.stop();
+    shark_apps_obj.run(id);
+    this->changeMenu(&prankMenu, true);
+  #endif
+}
+
 void MenuFunctions::startWebTool(int mode) {
   // This tool is about to take the radio, so Web Control will drop. Remember to
   // bring it back automatically once the user returns to the home screen.
@@ -10026,6 +10035,12 @@ void MenuFunctions::RunSetup()
     shark_games_obj.gamesMenu();
     this->changeMenu(&mainMenu, true);
   });
+  #ifdef MARAUDER_V8
+    this->addNodes(&mainMenu, "Apps", TFTCYAN, SCANNERS, [this]() {
+      shark_apps_obj.menu();
+      this->changeMenu(&mainMenu, true);
+    });
+  #endif
   this->addNodes(&mainMenu, text_table1[30], TFTLIGHTGREY, REBOOT, []() {
     ESP.restart();
   });

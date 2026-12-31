@@ -18,6 +18,7 @@ static const SharkIconName SHARK_ICON_NAMES[] = {
   {"Add SSIDs", 113},
   {"Add WPT", 47},
   {"Apple Juice", 208},
+  {"Apps", 216},
   {"Assoc Sleep", 199},
   {"Assoc Sleep Targ", 200},
   {"Attack Cap", 187},
@@ -56,8 +57,8 @@ static const SharkIconName SHARK_ICON_NAMES[] = {
   {"Clear APs", 115},
   {"Clear SSIDs", 117},
   {"Clear Stations", 116},
-  {"Clone AP MAC", 217},
-  {"Clone STA MAC", 217},
+  {"Clone AP MAC", 218},
+  {"Clone STA MAC", 218},
   {"Compass", 158},
   {"Connect", 83},
   {"Custom Portal", 179},
@@ -101,9 +102,9 @@ static const SharkIconName SHARK_ICON_NAMES[] = {
   {"GPS Tracker", 162},
   {"Gadget Finder", 154},
   {"Games", 164},
-  {"Generate AP MAC", 216},
+  {"Generate AP MAC", 217},
   {"Generate SSIDs", 27},
-  {"Generate STA MAC", 216},
+  {"Generate STA MAC", 217},
   {"Google BLE Spam", 211},
   {"Guest Counter", 176},
   {"HTTP Scan", 56},
@@ -136,7 +137,7 @@ static const SharkIconName SHARK_ICON_NAMES[] = {
   {"Nav Compass", 45},
   {"Network", 75},
   {"New Device Alert", 138},
-  {"No", 219},
+  {"No", 220},
   {"Operator Profile", 49},
   {"PCAP Logger", 96},
   {"Packet Monitor", 6},
@@ -229,11 +230,11 @@ static const SharkIconName SHARK_ICON_NAMES[] = {
   {"WiFi Sensing", 82},
   {"WiFi Spectrum", 93},
   {"WiGLE", 92},
-  {"Yes", 218},
+  {"Yes", 219},
   {"Zigbee/Thread Sniff", 124},
 };
 static const uint16_t SHARK_ICON_NAME_COUNT = sizeof(SHARK_ICON_NAMES) / sizeof(SHARK_ICON_NAMES[0]);
-static const uint8_t SHARK_ICON_COUNT = 220;
+static const uint8_t SHARK_ICON_COUNT = 221;
 
 // -1 when no icon has this name. A space at the end does not count.
 inline int sharkIconFor(const char* name) {

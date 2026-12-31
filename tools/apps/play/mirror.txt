@@ -1,0 +1,18 @@
+run 100
+shot mirror-0
+drag 120 20 170 60 300
+drag 170 60 130 90 300
+drag 130 90 200 120 300
+tap 120 230
+drag 120 40 150 100 300
+drag 60 60 100 100 200
+shot mirror-1
+tap 20 230
+tap 80 230
+tap 120 230
+drag 120 10 160 30 300
+drag 160 30 140 70 300
+drag 30 100 80 107 300
+shot mirror-2
+tap 200 230
+run 100

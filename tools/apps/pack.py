@@ -4,8 +4,10 @@ into its first lines. The pictures come from the simulator (tools/apps/play). us
 import hashlib,json,os,re,shutil,subprocess,sys
 D=os.path.dirname(os.path.abspath(__file__)); R=os.path.join(D,'../..'); A=os.path.join(R,'docs/apps'); O=os.path.join(D,'out/shots')
 sys.path.insert(0,D); import icons,png
+# apps other people shared: shark-studio/tools/take.mjs looked at them and wrote this list
+PEOPLE=json.load(open(A+'/people.json')) if os.path.exists(A+'/people.json') else []
 # in this order in the app; the pictures that show it best
-ORDER=[('reef-run',(1,2,0)),('tower',(2,1,0)),('bricks',(2,1,0)),('merge',(1,)),('mines',(1,2)),('trip',(1,)),('best-spot',(2,1)),('focus',(1,2)),('passwords',(1,2)),('dice',(2,1,4)),('life',(3,2,1)),('mirror',(2,1))]
+ORDER=[('reef-run',(1,2,0)),('tower',(2,1,0)),('bricks',(2,1,0)),('merge',(1,)),('mines',(1,2)),('trip',(1,)),('best-spot',(2,1)),('focus',(1,2)),('passwords',(1,2)),('dice',(2,1,4)),('life',(3,2,1)),('mirror',(2,1)),('shark-studio',(1,))]
 DECK=[('something_new','Tells you when a new signal stays'),('rush_hour','When is the air full?'),('zigbee_channel','The quietest channel for lamps'),('bluetooth_lanes','How busy phones and tags keep it')]
 def head(t): 
     h={}
@@ -19,7 +21,7 @@ jobs=[(n,subprocess.Popen([D+'/out/sim',f'{A}/{n}.lua',f'{D}/play/{n}.txt',O,'3'
 for n,j in jobs:
     t=j.communicate()[0]; print(t,end='')
     if j.returncode: sys.exit(n+' does not run')
-have={f[:-4] for f in os.listdir(A) if f.endswith('.lua')}; assert have=={n for n,_ in ORDER},have
+have={f[:-4] for f in os.listdir(A) if f.endswith('.lua')}; assert have=={n for n,_ in ORDER}|{a['id'] for a in PEOPLE},have
 out=[]
 for n,shots in ORDER:
     p=f'{A}/{n}.lua'; t=open(p).read(); t=re.sub(r'^-- icon: .*\n','',t,flags=re.M)
@@ -32,6 +34,9 @@ for n,shots in ORDER:
 for n,about in DECK:
     b=open(f'{A}/sharkdeck/{n}.py','rb').read(); l=b.decode().splitlines(); assert len(b)<=16384
     out.append(dict(id=n,device='sharkdeck',name=l[0].strip('# '),version=1,api=1,kind='tool',about=about,more=l[1].strip('# '),uses=['radio'],file=f'sharkdeck/{n}.py',size=len(b),sha256=hashlib.sha256(b).hexdigest(),icon=icons.hexed(n),pictures=[]))
+for a in PEOPLE:
+    b=open(f"{A}/{a['file']}",'rb').read(); assert a['sha256']==hashlib.sha256(b).hexdigest() and a['id'] not in dict(ORDER),a['id']
+    out.append({k:v for k,v in a.items() if k!='github'})
 json.dump(dict(format=1,apps=out),open(f'{A}/catalog.json','w'),indent=1); print(len(out),'apps')
 if len(sys.argv)>1:
     T=sys.argv[1]; shutil.rmtree(T,ignore_errors=True); os.makedirs(T+'/sharkdeck')       # a copy made here, never edited there

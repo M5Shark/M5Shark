@@ -237,6 +237,24 @@
    ]
   },
   {
+   "id": "shark-studio",
+   "device": "m5shark",
+   "name": "Shark Studio",
+   "version": 1,
+   "api": 1,
+   "kind": "tool",
+   "about": "Make your own apps",
+   "more": "Shark Studio is our app maker. Put blocks together or write code, watch your app run on a picture of the M5Shark, then send it over Bluetooth or save it for the SD card. This app shows the address and a code to scan.",
+   "uses": [],
+   "file": "shark-studio.lua",
+   "size": 1651,
+   "sha256": "7eefd49514f04ae12bd1930710a933d971e6a865aceebecad4463f08fd1f4b8d",
+   "icon": "ffff00ffff00e03f00e03f00ffff00ffff00c00000c00000cffffccffffcce071cce071ccffffccffffcc00000c00000cfff00cfff00ce1f00ce1f00cfff00cfff00",
+   "pictures": [
+    "shark-studio-1.png"
+   ]
+  },
+  {
    "id": "something_new",
    "device": "sharkdeck",
    "name": "Something new",

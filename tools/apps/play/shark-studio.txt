@@ -1,0 +1,4 @@
+run 200
+shot shark-studio-1
+tap 120 120
+run 400

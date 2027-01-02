@@ -6,6 +6,8 @@ Then open **Apps** on the M5Shark. Needs firmware R160 or newer.
 An app runs in a closed box. It draws, feels a finger and keeps a few values. It has no access to files, the internet, Bluetooth or any attack.
 If it hangs, it is closed after 3 seconds. **BACK** always works.
 
+The easy way is [Shark Studio](https://sharkdevices.com/studio/), our app maker in the browser: blocks or code, and the app runs right away on a picture of the M5Shark. This page is for writing an app by hand.
+
 ## A whole app
 
 ```lua
@@ -70,6 +72,17 @@ The language is [Lua 5.5](https://www.lua.org/manual/5.5/) with `string`, `table
 
 `tools/apps/build.sh` makes a simulator with the same code as the device. `tools/apps/out/sim my-app.lua play.txt pictures` runs the app and takes pictures. The first lines of `tools/apps/sim.cpp` say what goes in `play.txt`.
 `tools/apps/pack.py` tests all apps in this folder and makes `catalog.json` for the iPhone app.
+
+## Put your app into the Shark store
+
+The Shark store is the list in this folder. The M5Shark app and Shark Studio show it, and a new app appears there by itself.
+
+1. Open your app in [Shark Studio](https://sharkdevices.com/studio/) and press **Share**. An app written by hand works too: press **Open a file**.
+2. It needs a name of its own, one short line, who made it, an icon and a picture. The page says what is missing.
+3. Press **Copy it and open GitHub**, paste it there and press **Create**. Without GitHub: save it and mail the file to support@m5shark.com.
+
+We look at every app before it goes in. It has to be your own work, and by sharing it you let everyone use and change it. For a new version, raise `version` and share it again.
+No apps that trick, track or harm people, and nothing from other games or brands.
 
 ## SharkDeck
 
